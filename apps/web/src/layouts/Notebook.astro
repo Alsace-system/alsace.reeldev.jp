@@ -1,0 +1,42 @@
+---
+interface Props {
+  title: string;
+  description?: string;
+  current?: string;
+}
+import "../styles/tokens.css";
+import "../styles/paper.css";
+import "../styles/components.css";
+import NavTabs from "../components/NavTabs.astro";
+
+const { title, description = "Alsace-system は Kubernetes などのインフラ開発を行っています。", current } = Astro.props;
+const fullTitle = current === "home" ? "Alsace-system" : `${title} | Alsace-system`;
+---
+
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&family=JetBrains+Mono:wght@400;600&family=Klee+One:wght@400;600&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div class="book">
+      <NavTabs current={current} />
+      <main class="paper">
+        <div class="holes" aria-hidden="true"><i></i><i></i><i></i></div>
+        <slot name="sticky" />
+        <slot />
+      </main>
+    </div>
+  </body>
+</html>

@@ -1,0 +1,128 @@
+/* 紙の表現と基本タイポグラフィ。部品は components.css */
+*, *::before, *::after { box-sizing: border-box; }
+
+:root {
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+html { scroll-padding-top: env(safe-area-inset-top, 0px); }
+
+body {
+  margin: 0;
+  padding: 48px 24px 96px;
+  background: var(--desk);
+  color: var(--ink);
+  font: 400 16px/var(--line) var(--f-body);
+}
+
+a { color: inherit; }
+a:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
+
+.book { position: relative; max-width: var(--book-width); margin: 0 auto; }
+
+.paper {
+  position: relative;
+  padding: calc(var(--line) * 2) 56px calc(var(--line) * 2) 112px;
+  background-color: var(--paper);
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent calc(var(--line) - 1px),
+    var(--rule) calc(var(--line) - 1px),
+    var(--rule) var(--line)
+  );
+  border-radius: 2px 14px 2px 2px;
+  box-shadow: 0 1px 0 var(--shadow), 0 18px 40px -12px var(--shadow);
+}
+/* 赤いマージン線 */
+.paper::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 84px;
+  width: 2px;
+  background: var(--red);
+  opacity: 0.7;
+}
+/* ドッグイヤー */
+.paper::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 40px;
+  height: 40px;
+  background: linear-gradient(225deg, var(--desk) 50%, rgba(0, 0, 0, 0.12) 50%);
+  border-bottom-left-radius: 6px;
+}
+
+.holes {
+  position: absolute;
+  inset: 0 auto 0 24px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-around;
+  padding: 96px 0;
+}
+.holes i {
+  display: block;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--desk);
+  box-shadow: inset 0 2px 4px var(--shadow);
+}
+
+/* 文字 */
+h1, h2, h3 { font-family: var(--f-head); font-weight: 600; margin: 0; }
+h1 { font-size: 48px; line-height: calc(var(--line) * 2); letter-spacing: 0.01em; }
+h2 { font-size: 22px; line-height: var(--line); margin-top: var(--line); }
+h3 { font-size: 18px; line-height: var(--line); }
+p, ul, ol { margin: 0 0 var(--line); }
+p { max-width: 34em; }
+.lead { font-family: var(--f-head); font-size: 18px; }
+.foot { margin-top: var(--line); font-size: 13px; color: var(--ink-soft); }
+
+mark {
+  background: linear-gradient(transparent 55%, var(--marker) 55%);
+  color: inherit;
+  padding: 0 0.1em;
+}
+
+/* Markdown 本文 */
+.prose h2 { margin-top: calc(var(--line) * 2); }
+.prose h3 { margin-top: var(--line); }
+.prose ul, .prose ol { padding-left: 1.4em; }
+.prose code {
+  font: 400 0.88em var(--f-mono);
+  background: var(--code-bg);
+  padding: 0 0.3em;
+  border-radius: 3px;
+}
+.prose pre {
+  margin: var(--line) 0;
+  padding: 12px 20px;
+  overflow-x: auto;
+  font: 400 14px/24px var(--f-mono);
+  background-color: var(--code-bg);
+  background-image:
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 12px 12px;
+}
+.prose pre code { background: none; padding: 0; font-size: inherit; }
+.prose blockquote {
+  margin: var(--line) 0;
+  padding: 0 0 0 20px;
+  border-left: 3px solid var(--red);
+}
+
+@media (max-width: 900px) {
+  body { padding: 16px 0 calc(var(--line) + 80px); }
+  .paper {
+    padding: calc(var(--line) * 2) 20px calc(var(--line) * 2) 40px;
+    border-radius: 0;
+  }
+  .paper::before { left: 28px; }
+  .holes { display: none; }
+  h1 { font-size: 36px; }
+}

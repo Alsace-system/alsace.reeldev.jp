@@ -1,0 +1,28 @@
+{{template "head" .}}
+<h1>プロジェクト</h1>
+<p class="muted">公式サイトの「Projects」に載せる内容です。「公開」にしたものだけが表示されます(反映まで、最大 30 秒ほどかかります)。</p>
+{{if .Notice}}<p class="notice" role="status">{{.Notice}}</p>{{end}}
+
+<p><a class="btn" href="/admin/projects/new">新規作成</a></p>
+
+{{if .Projects}}
+<div class="scroll">
+<table>
+  <thead><tr><th>表示順</th><th>タイトル</th><th>状態</th><th>公開</th><th>更新(JST)</th></tr></thead>
+  <tbody>
+  {{range .Projects}}
+    <tr>
+      <td class="mono">{{.Order}}</td>
+      <td><a href="/admin/projects/{{.Slug}}">{{.Title}}</a><br><span class="muted mono">{{.Slug}}</span></td>
+      <td>{{.Status}}</td>
+      <td>{{if .Published}}公開{{else}}<span class="muted">非公開</span>{{end}}</td>
+      <td class="mono">{{.UpdatedAt}}</td>
+    </tr>
+  {{end}}
+  </tbody>
+</table>
+</div>
+{{else}}
+<p class="muted">まだプロジェクトがありません。「新規作成」から追加してください。</p>
+{{end}}
+{{template "foot" .}}

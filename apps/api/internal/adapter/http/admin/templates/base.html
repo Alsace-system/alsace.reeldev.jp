@@ -1,0 +1,25 @@
+{{define "head"}}<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>{{.Title}} | Alsace-system 管理</title>
+<link rel="stylesheet" href="/admin/static/admin.css">
+</head>
+<body>
+<main class="paper">
+<p class="crumb">Alsace-system / 管理</p>
+{{if .Nav}}<nav class="nav" aria-label="管理メニュー">
+  <a href="/admin/">ダッシュボード</a>
+  <a href="/admin/texts">文言</a>
+  <a href="/admin/pages">ページ</a>
+  <a href="/admin/projects">プロジェクト</a>
+</nav>{{end}}
+{{end}}
+
+{{define "foot"}}
+</main>
+</body>
+</html>
+{{end}}

@@ -1,0 +1,58 @@
+/*
+ * デザイントークン。値を変えるのはここだけ。
+ * --line は罫線の周期と本文の line-height を兼ねる(ずらさないこと)。
+ */
+:root {
+  --line: 32px;
+
+  --desk: #e9e2d0;
+  --paper: #faf6ec;
+  --rule: #cfe3ee;
+  --ink: #2b2f3a;
+  --ink-soft: #5b6070;
+  --red: #d9534f;
+  --marker: #fff3a3;
+  --grid: #e4efe6;
+  --code-bg: #f3f7ef;
+  --tab-y: #ffd966;
+  --tab-g: #9fd8c4;
+  --tab-p: #f2a7b8;
+  --tab-ink: #2b2f3a;
+  --shadow: rgba(60, 45, 20, 0.22);
+
+  --f-head: "Klee One", "Hiragino Mincho ProN", serif;
+  --f-body: "Zen Kaku Gothic New", "Hiragino Sans", "Yu Gothic", sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+  --f-hand: "Caveat", "Klee One", cursive;
+
+  --book-width: 860px;
+  --bp-mobile: 900px;
+}
+
+/* ダーク: 黒板ノート */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --desk: #141c19;
+    --paper: #22332d;
+    --rule: #31483f;
+    --ink: #e9efe4;
+    --ink-soft: #a9b8ad;
+    --red: #ff8f8a;
+    --marker: #6a6a24;
+    --grid: #2c443a;
+    --code-bg: #1a2823;
+    --shadow: rgba(0, 0, 0, 0.5);
+  }
+}
+:root[data-theme="dark"] {
+  --desk: #141c19;
+  --paper: #22332d;
+  --rule: #31483f;
+  --ink: #e9efe4;
+  --ink-soft: #a9b8ad;
+  --red: #ff8f8a;
+  --marker: #6a6a24;
+  --grid: #2c443a;
+  --code-bg: #1a2823;
+  --shadow: rgba(0, 0, 0, 0.5);
+}

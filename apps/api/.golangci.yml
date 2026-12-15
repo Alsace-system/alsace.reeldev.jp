@@ -1,0 +1,37 @@
+version: "2"
+
+# 依存方向: adapter -> usecase -> domain。逆向きの import をビルド失敗にする。
+linters:
+  default: none
+  enable:
+    - govet
+    - errcheck
+    - staticcheck
+    - depguard
+  settings:
+    depguard:
+      rules:
+        domain-is-pure:
+          files:
+            - "**/internal/domain/**"
+          deny:
+            - pkg: alsace.reeldev.jp/apps/api/internal/usecase
+              desc: domain は usecase に依存しない
+            - pkg: alsace.reeldev.jp/apps/api/internal/adapter
+              desc: domain は adapter に依存しない
+            - pkg: alsace.reeldev.jp/apps/api/internal/platform
+              desc: domain は platform に依存しない
+        usecase-is-inner:
+          files:
+            - "**/internal/usecase/**"
+          deny:
+            - pkg: alsace.reeldev.jp/apps/api/internal/adapter
+              desc: usecase は adapter に依存しない(port 経由にする)
+            - pkg: alsace.reeldev.jp/apps/api/internal/platform
+              desc: usecase は platform に依存しない
+        adapters-are-isolated:
+          files:
+            - "**/internal/adapter/**"
+          deny:
+            - pkg: alsace.reeldev.jp/apps/api/cmd
+              desc: adapter は cmd に依存しない

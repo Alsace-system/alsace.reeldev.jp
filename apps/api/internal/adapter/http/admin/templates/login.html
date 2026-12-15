@@ -1,0 +1,15 @@
+{{template "head" .}}
+<h1>ログイン</h1>
+{{if .Error}}<p class="error" role="alert">{{.Error}}</p>{{end}}
+<form method="post" action="/admin/login" autocomplete="off">
+  <label class="field">
+    <span>パスワード</span>
+    <input type="password" name="password" required maxlength="256" autocomplete="current-password" autofocus>
+  </label>
+  <label class="field">
+    <span>認証コード(6 桁)</span>
+    <input type="text" name="code" required inputmode="numeric" pattern="[0-9 ]{6,7}" maxlength="7" autocomplete="one-time-code">
+  </label>
+  <button class="btn" type="submit">ログイン</button>
+</form>
+{{template "foot" .}}

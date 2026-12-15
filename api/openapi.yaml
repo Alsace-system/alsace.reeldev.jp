@@ -1,0 +1,290 @@
+openapi: 3.1.0
+info:
+  title: Alsace-system API
+  version: 1.0.0
+  description: alsace.reeldev.jp の動的機能。このファイルが契約の正本。
+
+servers:
+  - url: https://alsace.reeldev.jp
+  - url: http://localhost:8080
+
+tags:
+  - name: health
+  - name: content
+
+paths:
+  /healthz:
+    get:
+      tags: [health]
+      operationId: getHealthz
+      summary: Liveness probe
+      responses:
+        "200":
+          description: プロセスは稼働中
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+
+  /readyz:
+    get:
+      tags: [health]
+      operationId: getReadyz
+      summary: Readiness probe
+      responses:
+        "200":
+          description: リクエストを受け付け可能
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+        "503":
+          $ref: "#/components/responses/Problem"
+
+  /api/v1/site-texts:
+    get:
+      tags: [content]
+      operationId: getSiteTexts
+      summary: 編集できる文言の一覧
+      description: |
+        管理画面で編集できる文言を、キーを付けて返す。キーはコード側の一覧で固定されている。
+        編集されていない項目は既定の文言が返るので、すべてのキーが常に含まれる。
+        ETag を返す。If-None-Match が一致すれば 304。
+      parameters:
+        - $ref: "#/components/parameters/IfNoneMatch"
+      responses:
+        "200":
+          description: 文言の一覧
+          headers:
+            ETag:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SiteTexts"
+        "304":
+          description: 変更なし(本文なし)
+        "500":
+          $ref: "#/components/responses/Problem"
+
+  /api/v1/pages/{slug}:
+    get:
+      tags: [content]
+      operationId: getPage
+      summary: 編集できるページを 1 つ返す
+      description: |
+        本文は Markdown から変換済みの HTML(生 HTML は除去済み)で返す。
+        変換は api が行うので、呼び出し側で Markdown を変換しないこと。
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: "^[a-z0-9-]{1,63}$"
+        - $ref: "#/components/parameters/IfNoneMatch"
+      responses:
+        "200":
+          description: ページ
+          headers:
+            ETag:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Page"
+        "304":
+          description: 変更なし(本文なし)
+        "404":
+          $ref: "#/components/responses/Problem"
+        "500":
+          $ref: "#/components/responses/Problem"
+
+  /api/v1/projects:
+    get:
+      tags: [content]
+      operationId: getProjects
+      summary: 公開中のプロジェクトの一覧
+      description: |
+        表示順(小さいほど先)で返す。公開していないプロジェクトは含まれない。
+        一件も無いときは空の配列。
+      parameters:
+        - $ref: "#/components/parameters/IfNoneMatch"
+      responses:
+        "200":
+          description: プロジェクトの一覧
+          headers:
+            ETag:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectList"
+        "304":
+          description: 変更なし(本文なし)
+        "500":
+          $ref: "#/components/responses/Problem"
+
+  /api/v1/projects/{slug}:
+    get:
+      tags: [content]
+      operationId: getProject
+      summary: 公開中のプロジェクトを 1 つ返す
+      description: |
+        詳細の本文は Markdown から変換済みの HTML(生 HTML は除去済み)。本文が無いときは空文字。
+        非公開のプロジェクトは、存在を知らせないため 404 を返す。
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: "^[a-z0-9-]{1,63}$"
+        - $ref: "#/components/parameters/IfNoneMatch"
+      responses:
+        "200":
+          description: プロジェクト
+          headers:
+            ETag:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectDetail"
+        "304":
+          description: 変更なし(本文なし)
+        "404":
+          $ref: "#/components/responses/Problem"
+        "500":
+          $ref: "#/components/responses/Problem"
+
+components:
+  parameters:
+    IfNoneMatch:
+      name: If-None-Match
+      in: header
+      required: false
+      description: 前回受け取った ETag
+      schema:
+        type: string
+  schemas:
+    SiteTexts:
+      type: object
+      required: [texts]
+      additionalProperties: false
+      properties:
+        texts:
+          type: object
+          description: キー → 文言
+          additionalProperties:
+            type: string
+
+    Page:
+      type: object
+      required: [slug, title, html, updatedAt]
+      additionalProperties: false
+      properties:
+        slug:
+          type: string
+        title:
+          type: string
+        html:
+          type: string
+          description: 本文(Markdown から変換済みの HTML)
+        updatedAt:
+          type: [string, "null"]
+          format: date-time
+          description: 管理画面で編集されていない(既定のままの)ときは null
+
+    ProjectSummary:
+      type: object
+      required: [slug, title, summary, status, stack, hasDetail]
+      additionalProperties: false
+      properties:
+        slug:
+          type: string
+        title:
+          type: string
+        summary:
+          type: string
+        status:
+          type: string
+          enum: [ACTIVE, WIP, DONE, ARCHIVED]
+        stack:
+          type: string
+          description: 使用技術。無いときは空文字
+        hasDetail:
+          type: boolean
+          description: 詳細ページ(本文)があるか
+
+    ProjectList:
+      type: object
+      required: [projects]
+      additionalProperties: false
+      properties:
+        projects:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProjectSummary"
+
+    ProjectDetail:
+      type: object
+      required: [slug, title, summary, status, stack, html, updatedAt]
+      additionalProperties: false
+      properties:
+        slug:
+          type: string
+        title:
+          type: string
+        summary:
+          type: string
+        status:
+          type: string
+          enum: [ACTIVE, WIP, DONE, ARCHIVED]
+        stack:
+          type: string
+        html:
+          type: string
+          description: 詳細(Markdown から変換済みの HTML)。本文が無いときは空文字
+        updatedAt:
+          type: string
+          format: date-time
+
+    Health:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ok]
+
+    Problem:
+      type: object
+      description: RFC 9457 problem details
+      required: [type, title, status]
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        requestId:
+          type: string
+      additionalProperties: true
+
+  responses:
+    Problem:
+      description: エラー
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"

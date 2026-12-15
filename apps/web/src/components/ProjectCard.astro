@@ -1,0 +1,17 @@
+---
+interface Props {
+  title: string;
+  href: string;
+  summary: string;
+  status?: string;
+  stack?: string;
+}
+const { title, href, summary, status, stack } = Astro.props;
+---
+
+<article class="pin card">
+  {status && <span class="stamp">{status}</span>}
+  <h3><a href={href}>{title}</a></h3>
+  <p>{summary}</p>
+  {stack && <p class="hand">{stack}</p>}
+</article>

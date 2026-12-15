@@ -1,0 +1,24 @@
+{{template "head" .}}
+<h1>文言</h1>
+<p class="muted">サイトの各所に出る短い文言です。保存すると公開サイトに反映されます(キャッシュのため、最大 30 秒ほどかかります)。</p>
+{{if .Notice}}<p class="notice" role="status">{{.Notice}}</p>{{end}}
+{{if .Error}}<p class="error" role="alert">{{.Error}}</p>{{end}}
+
+{{range .Texts}}
+<form method="post" action="/admin/texts/{{.Key}}" class="item">
+  <input type="hidden" name="csrf" value="{{$.CSRF}}">
+  <label class="field">
+    <span>{{.Label}} <code class="mono muted">{{.Key}}</code>{{if .Customized}} <em class="tag">変更済み</em>{{end}}</span>
+    {{if .Multiline}}<textarea name="value" rows="3" maxlength="{{.MaxRunes}}">{{.Value}}</textarea>
+    {{else}}<input type="text" name="value" value="{{.Value}}" maxlength="{{.MaxRunes}}">{{end}}
+  </label>
+  <div class="actions">
+    <button class="btn" type="submit" name="action" value="save">保存</button>
+    {{if .Customized}}
+    <button class="btn btn-sub" type="submit" name="action" value="reset" formnovalidate>既定に戻す</button>
+    <span class="muted">既定: {{.Default}}</span>
+    {{end}}
+  </div>
+</form>
+{{end}}
+{{template "foot" .}}

@@ -1,0 +1,25 @@
+---
+const items = [
+  { key: "home", href: "/", label: "表紙" },
+  { key: "about", href: "/about", label: "About" },
+  { key: "projects", href: "/projects", label: "Projects" },
+];
+interface Props {
+  current?: string;
+}
+const { current } = Astro.props;
+---
+
+<nav aria-label="メインメニュー">
+  <ul class="tabs">
+    {
+      items.map((i) => (
+        <li>
+          <a href={i.href} aria-current={i.key === current ? "page" : undefined}>
+            {i.label}
+          </a>
+        </li>
+      ))
+    }
+  </ul>
+</nav>

@@ -1,0 +1,15 @@
+{
+  "texts": {
+    "home.lead": "Kubernetes などのインフラ開発を行っています。",
+    "home.notes_heading": "ノート",
+    "home.projects_heading": "プロジェクト",
+    "notes.lead": "開発の中で考えたことと、決めたことの記録。",
+    "projects.lead": "これまでに作ったもの、いま作っているもの。"
+  },
+  "pages": {
+    "about": {
+      "title": "About",
+      "html": "<p>Alsace-system は、Kubernetes などのインフラ開発を行っています。</p>\n<p>開発には Node.js と Go を使っています。</p>\n"
+    }
+  }
+}

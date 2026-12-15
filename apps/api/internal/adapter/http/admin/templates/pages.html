@@ -1,0 +1,13 @@
+{{template "head" .}}
+<h1>ページ</h1>
+<p class="muted">本文を Markdown で編集できるページです。</p>
+<ul class="pagelist">
+{{range .PageList}}
+  <li>
+    <a href="/admin/pages/{{.Slug}}">{{.Label}}</a>
+    <span class="muted">「{{.Title}}」</span>
+    {{if .Customized}}<em class="tag">変更済み</em> <span class="muted mono">{{.UpdatedAt}}</span>{{end}}
+  </li>
+{{end}}
+</ul>
+{{template "foot" .}}

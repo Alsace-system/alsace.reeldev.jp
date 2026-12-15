@@ -1,0 +1,28 @@
+{{template "head" .}}
+<h1>ダッシュボード</h1>
+<p class="muted">このセッションは {{.ExpiresAt}} ごろまで有効です(操作すると無操作の期限は延びます)。</p>
+
+<h2>最近の操作</h2>
+<div class="scroll">
+<table>
+  <thead><tr><th>日時(JST)</th><th>操作</th><th>対象</th><th>IP</th></tr></thead>
+  <tbody>
+  {{range .Entries}}
+    <tr>
+      <td class="mono">{{.At}}</td>
+      <td>{{.Action}}<br><span class="muted">{{.Actor}}</span></td>
+      <td class="mono">{{.Target}}</td>
+      <td class="mono">{{.IP}}</td>
+    </tr>
+  {{else}}
+    <tr><td colspan="4" class="muted">まだ記録がありません。</td></tr>
+  {{end}}
+  </tbody>
+</table>
+</div>
+
+<form method="post" action="/admin/logout" class="logout">
+  <input type="hidden" name="csrf" value="{{.CSRF}}">
+  <button class="btn" type="submit">ログアウト</button>
+</form>
+{{template "foot" .}}

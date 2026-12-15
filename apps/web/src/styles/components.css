@@ -1,0 +1,214 @@
+/* ノート上の部品。Astro コンポーネントから使う共通クラス */
+
+/* 付箋タブ(ナビ) */
+.tabs {
+  position: absolute;
+  top: 96px;
+  left: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tabs a {
+  display: block;
+  height: var(--line);
+  padding: 0 18px 0 14px;
+  line-height: var(--line);
+  border-radius: 0 8px 8px 0;
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--tab-ink);
+  box-shadow: 2px 2px 4px -1px var(--shadow);
+}
+.tabs li:nth-child(3n + 1) a { background: var(--tab-y); }
+.tabs li:nth-child(3n + 2) a { background: var(--tab-g); }
+.tabs li:nth-child(3n + 3) a { background: var(--tab-p); }
+.tabs a[aria-current="page"] { padding-right: 30px; font-weight: 700; }
+
+/* 付箋 */
+.sticky {
+  position: absolute;
+  top: calc(var(--line) * 2);
+  right: 72px;
+  width: 176px;
+  padding: 12px 14px;
+  background: var(--tab-y);
+  color: var(--tab-ink);
+  font: 400 13px/20px var(--f-body);
+  transform: rotate(3deg);
+  box-shadow: 2px 6px 10px -4px var(--shadow);
+}
+.sticky b {
+  display: block;
+  font: 600 20px/24px var(--f-hand);
+}
+
+/* マスキングテープで貼った紙 */
+.pin {
+  position: relative;
+  margin: var(--line) 0;
+  padding: calc(var(--line) * 0.75) 24px;
+  background: var(--paper);
+  box-shadow: 0 2px 3px var(--shadow), 0 10px 18px -10px var(--shadow);
+}
+.pin::before {
+  content: "";
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  width: 96px;
+  height: 24px;
+  margin-left: -48px;
+  transform: rotate(-2deg);
+  background: repeating-linear-gradient(
+    90deg,
+    rgba(159, 216, 196, 0.85) 0 8px,
+    rgba(159, 216, 196, 0.6) 8px 16px
+  );
+}
+
+/* カード */
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; }
+.card { transform: rotate(-0.8deg); }
+.card:nth-child(even) { transform: rotate(0.7deg); }
+.card h3 a { text-decoration: none; }
+.card h3 a:hover { text-decoration: underline; text-decoration-color: var(--marker); text-decoration-thickness: 8px; text-underline-offset: -2px; }
+.card p { margin: 0 0 8px; font-size: 14px; }
+.card.empty {
+  background: transparent;
+  border: 2px dashed var(--ink-soft);
+  box-shadow: none;
+  color: var(--ink-soft);
+}
+.card.empty::before { display: none; }
+
+/* スタンプ */
+.stamp {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  padding: 0 8px;
+  border: 2px solid var(--red);
+  border-radius: 4px;
+  color: var(--red);
+  font: 700 12px/22px var(--f-mono);
+  letter-spacing: 0.06em;
+  opacity: 0.85;
+  transform: rotate(8deg);
+}
+
+/* 手書き風 */
+.hand { font: 600 24px/var(--line) var(--f-hand); color: var(--red); }
+.circled { position: relative; white-space: nowrap; }
+.circled svg {
+  position: absolute;
+  left: -10px;
+  top: -8px;
+  width: calc(100% + 20px);
+  height: calc(100% + 16px);
+  overflow: visible;
+  pointer-events: none;
+}
+.circled path { fill: none; stroke: var(--red); stroke-width: 2; stroke-linecap: round; }
+
+/* 日付付きメモ */
+.memos { list-style: none; padding: 0; }
+.memos li { display: grid; grid-template-columns: 96px 1fr; column-gap: 8px; min-height: var(--line); }
+.memos time { font: 400 13px var(--f-mono); color: var(--ink-soft); }
+.memos a { text-decoration-color: var(--marker); text-decoration-thickness: 6px; text-underline-offset: -1px; }
+
+/* 点検表 */
+.check { list-style: none; padding: 0; font-size: 15px; }
+.check li { display: flex; align-items: center; gap: 12px; min-height: var(--line); }
+.check code { margin-left: auto; font: 400 13px var(--f-mono); color: var(--ink-soft); }
+.box { flex: none; position: relative; width: 18px; height: 18px; border: 2px solid var(--ink); border-radius: 3px; }
+.box.on::after {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: -5px;
+  width: 8px;
+  height: 16px;
+  border: solid var(--red);
+  border-width: 0 3px 3px 0;
+  transform: rotate(40deg);
+}
+
+/* 赤ペン枠(ADR・決定事項) */
+.decision { padding: 0 20px; border: 2px solid var(--red); border-radius: 6px 10px 8px 12px; margin: var(--line) 0; }
+
+/* コードブロック(方眼紙) */
+.code {
+  margin: 0;
+  padding: 12px 20px;
+  overflow-x: auto;
+  font: 400 14px/24px var(--f-mono);
+  background-color: var(--code-bg);
+  background-image:
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 12px 12px;
+}
+.code .c { color: var(--ink-soft); }
+
+/* フォーム */
+.field { display: block; margin: 0 0 var(--line); }
+.field span { display: block; font-weight: 700; font-size: 14px; }
+.field input, .field textarea {
+  width: 100%;
+  padding: 4px 8px;
+  border: 0;
+  border-bottom: 2px solid var(--ink);
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+.field textarea { min-height: calc(var(--line) * 5); line-height: var(--line); resize: vertical; }
+.field input:focus-visible, .field textarea:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
+.hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+.btn {
+  height: calc(var(--line) + 8px);
+  padding: 0 24px;
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  background: var(--tab-y);
+  color: var(--tab-ink);
+  font: 700 15px var(--f-body);
+  cursor: pointer;
+  box-shadow: 3px 3px 0 var(--ink);
+}
+.btn:disabled { opacity: 0.6; cursor: default; }
+.btn:focus-visible { outline: 2px solid var(--red); outline-offset: 3px; }
+.notice { min-height: var(--line); font-weight: 700; }
+.notice[data-state="error"] { color: var(--red); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .stamp { animation: press 0.5s 0.3s cubic-bezier(0.3, 1.6, 0.5, 1) both; }
+  @keyframes press {
+    from { transform: rotate(8deg) scale(1.8); opacity: 0; }
+    to { transform: rotate(8deg) scale(1); opacity: 0.85; }
+  }
+}
+
+@media (max-width: 900px) {
+  .sticky { position: relative; top: auto; right: auto; margin: 0 0 var(--line) auto; transform: rotate(2deg); }
+  .grid { grid-template-columns: 1fr; }
+  .tabs {
+    position: fixed;
+    inset: auto 0 0 0;
+    z-index: 5;
+    flex-direction: row;
+    gap: 0;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    background: var(--paper);
+    box-shadow: 0 -2px 8px var(--shadow);
+  }
+  .tabs li { flex: 1; }
+  .tabs a { height: 48px; padding: 0 4px; line-height: 48px; text-align: center; border-radius: 0; box-shadow: none; }
+  .memos li { grid-template-columns: 1fr; }
+}

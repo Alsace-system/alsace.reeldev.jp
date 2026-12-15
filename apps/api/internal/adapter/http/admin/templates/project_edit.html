@@ -1,0 +1,85 @@
+{{template "head" .}}
+{{with .ProjForm}}
+<h1>{{if .IsNew}}プロジェクトの新規作成{{else}}プロジェクトの編集{{end}}</h1>
+<p class="muted"><a href="/admin/projects">プロジェクト一覧に戻る</a>{{if .UpdatedAt}} ・ 最終更新 {{.UpdatedAt}}{{end}}</p>
+{{end}}
+{{if .Notice}}<p class="notice" role="status">{{.Notice}}</p>{{end}}
+{{if .Error}}<p class="error" role="alert">{{.Error}}</p>{{end}}
+
+{{with .ProjForm}}
+<form method="post" action="{{if .IsNew}}/admin/projects{{else}}/admin/projects/{{.Slug}}{{end}}">
+  <input type="hidden" name="csrf" value="{{$.CSRF}}">
+
+  <label class="field">
+    <span>スラッグ(URL に使います。英小文字・数字・ハイフン。作成後は変更できません)</span>
+    {{if .IsNew}}
+    <input type="text" name="slug" value="{{.Slug}}" maxlength="63" required pattern="[a-z0-9][a-z0-9\-]*" autocomplete="off">
+    {{else}}
+    <input type="text" value="{{.Slug}}" readonly>
+    {{end}}
+  </label>
+
+  <label class="field">
+    <span>タイトル</span>
+    <input type="text" name="title" value="{{.Title}}" maxlength="100" required>
+  </label>
+
+  <label class="field">
+    <span>概要(1〜2 文。300 文字まで)</span>
+    <input type="text" name="summary" value="{{.Summary}}" maxlength="300" required>
+  </label>
+
+  <label class="field">
+    <span>状態</span>
+    <select name="status">
+      {{range $.Statuses}}<option value="{{.Value}}" {{if eq .Value $.ProjForm.Status}}selected{{end}}>{{.Value}}({{.Label}})</option>{{end}}
+    </select>
+  </label>
+
+  <label class="field">
+    <span>使用技術(任意。例: Go + Kubernetes)</span>
+    <input type="text" name="stack" value="{{.Stack}}" maxlength="100">
+  </label>
+
+  <label class="field">
+    <span>表示順(0〜9999。小さいほど先に表示されます)</span>
+    <input type="number" name="order" value="{{.Order}}" min="0" max="9999" required>
+  </label>
+
+  <label class="field">
+    <span>詳細(任意・Markdown)。入力すると、詳細ページが作られます</span>
+    <textarea name="body" rows="14">{{.Body}}</textarea>
+  </label>
+
+  <label class="check-row">
+    <input type="checkbox" name="published" value="on" {{if .Published}}checked{{end}}>
+    <span>公開する(チェックを外すと、公開サイトには表示されません)</span>
+  </label>
+
+  <div class="actions">
+    <button class="btn" type="submit" name="action" value="save">{{if .IsNew}}作成{{else}}保存{{end}}</button>
+    {{if not .IsNew}}<button class="btn btn-sub" type="submit" name="action" value="preview">詳細のプレビュー</button>{{end}}
+  </div>
+</form>
+
+{{if .HasPreview}}
+<h2>詳細のプレビュー(まだ保存されていません)</h2>
+<article class="preview">
+  {{if .Preview}}{{.Preview}}{{else}}<p class="muted">詳細が入力されていません(詳細ページは作られません)。</p>{{end}}
+</article>
+{{end}}
+
+{{if not .IsNew}}
+<form method="post" action="/admin/projects/{{.Slug}}" class="danger">
+  <input type="hidden" name="csrf" value="{{$.CSRF}}">
+  <h2>削除</h2>
+  <p class="muted">削除すると、元に戻せません。公開をやめるだけなら、「公開する」のチェックを外してください。</p>
+  <label class="check-row">
+    <input type="checkbox" name="confirm" value="yes" required>
+    <span>このプロジェクトを削除します</span>
+  </label>
+  <button class="btn btn-danger" type="submit" name="action" value="delete">削除する</button>
+</form>
+{{end}}
+{{end}}
+{{template "foot" .}}

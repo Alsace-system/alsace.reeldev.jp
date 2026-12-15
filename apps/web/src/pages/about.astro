@@ -1,0 +1,15 @@
+---
+import Notebook from "../layouts/Notebook.astro";
+import { getPage } from "../lib/api/client";
+
+// 本文は api が Markdown から変換した HTML(生 HTML は除去済み)。管理画面で編集できる。
+const page = await getPage("about");
+if (!page) {
+  return Astro.rewrite("/404");
+}
+---
+
+<Notebook title={page.title} current="about" description="Alsace-system について">
+  <h1>{page.title}</h1>
+  <div class="prose" set:html={page.html} />
+</Notebook>

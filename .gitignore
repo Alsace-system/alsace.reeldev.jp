@@ -1,0 +1,30 @@
+# build
+bin/
+dist/
+.astro/
+
+# node
+node_modules/
+
+# env / secrets
+.env
+.env.*
+!.env.example
+secrets/*
+!secrets/*.example
+
+# os / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# go
+*.test
+*.out
+
+# ローカルの DB(SQLite)
+data/
+*.db
+*.db-wal
+*.db-shm

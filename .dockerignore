@@ -1,0 +1,18 @@
+# イメージのビルドに必要なもの以外は、コンテキストに含めない。
+*
+!apps/api
+!apps/web
+!pnpm-workspace.yaml
+!pnpm-lock.yaml
+
+# ローカルの DB・依存・ビルド結果は入れない
+apps/api/data
+apps/web/node_modules
+apps/web/dist
+apps/web/.astro
+**/node_modules
+**/*.db
+**/*.db-wal
+**/*.db-shm
+**/*.test
+**/*.out

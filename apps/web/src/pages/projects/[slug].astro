@@ -1,0 +1,21 @@
+---
+import { getCollection, render } from "astro:content";
+import Notebook from "../../layouts/Notebook.astro";
+
+export const prerender = true;
+
+export async function getStaticPaths() {
+  const projects = await getCollection("projects", (p) => !p.data.draft);
+  return projects.map((entry) => ({ params: { slug: entry.id }, props: { entry } }));
+}
+
+const { entry } = Astro.props;
+const { Content } = await render(entry);
+---
+
+<Notebook title={entry.data.title} current="projects" description={entry.data.summary}>
+  <h1>{entry.data.title}</h1>
+  <p class="lead">{entry.data.summary}</p>
+  <div class="prose"><Content /></div>
+  <p class="foot"><a href="/projects">プロジェクト一覧へ</a></p>
+</Notebook>

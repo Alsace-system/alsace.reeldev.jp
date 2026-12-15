@@ -6,7 +6,7 @@ coming soon
 
 ```sh
 # macOS / Linux(Git Bash でも可)
-./scripts/dev.sh
+bash ./scripts/dev.sh
 ```
 
 ```powershell

@@ -28,7 +28,7 @@ build:
 
 # 動作チェック用に API + web をまとめて起動する。初回は .env.local(管理者パスワード含む)も自動生成
 dev:
-	./scripts/dev.sh
+	bash ./scripts/dev.sh
 
 dev-api:
 	cd apps/api && go run ./cmd/alsace-api

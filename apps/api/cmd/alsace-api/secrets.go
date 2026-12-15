@@ -17,10 +17,15 @@ import (
 )
 
 const secretsUsage = `使い方:
-  alsace-api secrets init [-name alsace-secrets] [-namespace alsace] [-format yaml|powershell|bash|env]
+  alsace-api secrets init [-name alsace-secrets] [-namespace alsace] [-format yaml|powershell|bash|env] [-with-totp]
       K8s の Secret マニフェストを標準出力に出す(kubectl create -f - に渡す)。
       -format powershell / bash / env はローカルで管理画面を試す用で、環境変数の形で出す
-      管理者の初期パスワードと TOTP の登録情報は標準エラーに 1 度だけ表示する
+      初期設定ではパスワードのみでログインできる。二段階認証(認証アプリ)は
+      設定が済んでから secrets totp で後付けする。最初から入れたい場合だけ -with-totp を付ける
+      管理者の初期パスワード(と -with-totp 時は TOTP の登録情報)は標準エラーに 1 度だけ表示する
+  alsace-api secrets totp [-format env|powershell|bash]
+      二段階認証を後付けするための TOTP 共有鍵(ADMIN_TOTP_SECRET)を 1 つ発行する。
+      認証アプリに登録してから、環境変数(Secret)に追加して再起動すると有効になる
   alsace-api secrets new-key
       鍵 1 本分(id:base64)を標準出力に出す。SESSION_KEYS の鍵交換用
 `
@@ -37,6 +42,8 @@ func runSecrets(args []string, stdout, stderr io.Writer) error {
 	switch args[0] {
 	case "init":
 		return secretsInit(args[1:], stdout, stderr)
+	case "totp":
+		return secretsTOTP(args[1:], stdout, stderr)
 	case "new-key":
 		return secretsNewKey(stdout, stderr)
 	default:
@@ -74,17 +81,44 @@ func newPassword() (string, error) {
 	return strings.Join(groups, "-"), nil
 }
 
+// printEnvVars は環境変数を format の形で stdout に出す。
+// 単一引用符で囲み、パスワードハッシュ中の $ がシェルで展開されないようにする。
+func printEnvVars(stdout io.Writer, format string, kvs [][2]string) {
+	for _, kv := range kvs {
+		switch format {
+		case "powershell":
+			fmt.Fprintf(stdout, "$env:%s = '%s'\n", kv[0], kv[1])
+		case "bash":
+			fmt.Fprintf(stdout, "export %s='%s'\n", kv[0], kv[1])
+		default: // env
+			fmt.Fprintf(stdout, "%s=%s\n", kv[0], kv[1])
+		}
+	}
+}
+
+// printTOTPRegistration は認証アプリへの登録情報を stderr に 1 度だけ出す。
+func printTOTPRegistration(stderr io.Writer, totpSecret string) {
+	fmt.Fprintf(stderr, "  TOTP 共有鍵      : %s\n", totpSecret)
+	fmt.Fprintf(stderr, "  登録用 URI       : %s\n", auth.ProvisioningURI(totpIssuer, "admin", totpSecret))
+}
+
 func secretsInit(args []string, stdout, stderr io.Writer) error {
 	fs := flag.NewFlagSet("secrets init", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	name := fs.String("name", "alsace-secrets", "Secret 名")
 	namespace := fs.String("namespace", "alsace", "namespace")
-	format := fs.String("format", "yaml", "出力形式: yaml(K8s Secret)| powershell | env(ローカル確認用)")
+	format := fs.String("format", "yaml", "出力形式: yaml(K8s Secret)| powershell | bash | env(ローカル確認用)")
+	withTOTP := fs.Bool("with-totp", false, "最初から二段階認証(TOTP)も入れる。既定はパスワードのみで、後から secrets totp で追加する")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
 	if !k8sNameRe.MatchString(*name) || !k8sNameRe.MatchString(*namespace) {
 		return errors.New("-name / -namespace は小文字英数字と - . のみ使えます")
+	}
+	switch *format {
+	case "yaml", "powershell", "bash", "env":
+	default:
+		return errors.New("-format は yaml | powershell | bash | env のいずれかです")
 	}
 
 	sessionKeys, err := newKeyEntry(time.Now())
@@ -99,39 +133,38 @@ func secretsInit(args []string, stdout, stderr io.Writer) error {
 	if err != nil {
 		return err
 	}
-	totpSecret, err := auth.NewTOTPSecret()
-	if err != nil {
-		return err
+	// TOTP は既定では作らない。初期設定の段階で認証アプリの登録まで強いないため(ADR-0010)。
+	var totpSecret string
+	if *withTOTP {
+		totpSecret, err = auth.NewTOTPSecret()
+		if err != nil {
+			return err
+		}
 	}
 
-	switch *format {
-	case "yaml":
-		// 下で Secret マニフェストを出す
-	case "powershell", "bash", "env":
+	if *format != "yaml" {
 		// ローカル確認用。http で試すので Cookie の Secure は外す
-		for _, kv := range [][2]string{
+		kvs := [][2]string{
 			{"SESSION_KEYS", sessionKeys},
 			{"ADMIN_PASSWORD_HASH", passwordHash},
-			{"ADMIN_TOTP_SECRET", totpSecret},
-			{"ADMIN_COOKIE_SECURE", "false"},
-		} {
-			if *format == "powershell" {
-				fmt.Fprintf(stdout, "$env:%s = '%s'\n", kv[0], kv[1]) // 単一引用符: ハッシュの $ を展開させない
-			} else if *format == "bash" {
-				// 単一引用符で囲む。eval してもハッシュの $ が変数として展開されない
-				fmt.Fprintf(stdout, "export %s='%s'\n", kv[0], kv[1])
-			} else {
-				fmt.Fprintf(stdout, "%s=%s\n", kv[0], kv[1])
-			}
 		}
+		if *withTOTP {
+			kvs = append(kvs, [2]string{"ADMIN_TOTP_SECRET", totpSecret})
+		}
+		kvs = append(kvs, [2]string{"ADMIN_COOKIE_SECURE", "false"})
+		printEnvVars(stdout, *format, kvs)
+
 		fmt.Fprintln(stderr, "ローカル確認用の資格情報を生成しました(本番の Secret には使わないでください)。")
 		fmt.Fprintln(stderr)
 		fmt.Fprintf(stderr, "  管理者パスワード : %s\n", password)
-		fmt.Fprintf(stderr, "  TOTP 共有鍵      : %s\n", totpSecret)
-		fmt.Fprintf(stderr, "  登録用 URI       : %s\n", auth.ProvisioningURI(totpIssuer, "admin", totpSecret))
+		if *withTOTP {
+			printTOTPRegistration(stderr, totpSecret)
+		} else {
+			fmt.Fprintln(stderr)
+			fmt.Fprintln(stderr, "二段階認証は未導入です。まずはパスワードだけでログインできます。")
+			fmt.Fprintln(stderr, "設定が済んだら alsace-api secrets totp で共有鍵を発行し、ADMIN_TOTP_SECRET を追加して再起動してください。")
+		}
 		return nil
-	default:
-		return errors.New("-format は yaml | powershell | bash | env のいずれかです")
 	}
 
 	// 標準出力には Secret マニフェストだけを出す。パスワードの平文は含めない。
@@ -146,21 +179,66 @@ stringData:
   SESSION_KEYS: %q
   # 管理者パスワードの argon2id ハッシュ(平文は保存しない)
   ADMIN_PASSWORD_HASH: %q
-  # TOTP の共有鍵
+`, *name, *namespace, sessionKeys, passwordHash)
+	if *withTOTP {
+		fmt.Fprintf(stdout, `  # TOTP の共有鍵(二段階認証)
   ADMIN_TOTP_SECRET: %q
-`, *name, *namespace, sessionKeys, passwordHash, totpSecret)
+`, totpSecret)
+	}
 
 	// 平文のパスワードと登録情報は、標準エラーに 1 度だけ。ファイルには残さない。
 	fmt.Fprintln(stderr, "Secret を生成しました。次の情報は、この画面に 1 度しか表示されません。")
 	fmt.Fprintln(stderr)
 	fmt.Fprintf(stderr, "  管理者パスワード : %s\n", password)
-	fmt.Fprintf(stderr, "  TOTP 共有鍵      : %s\n", totpSecret)
-	fmt.Fprintf(stderr, "  登録用 URI       : %s\n", auth.ProvisioningURI(totpIssuer, "admin", totpSecret))
+	if *withTOTP {
+		printTOTPRegistration(stderr, totpSecret)
+	}
 	fmt.Fprintln(stderr)
-	fmt.Fprintln(stderr, "- パスワードはパスワードマネージャーに、TOTP は認証アプリに登録してください")
+	if *withTOTP {
+		fmt.Fprintln(stderr, "- パスワードはパスワードマネージャーに、TOTP は認証アプリに登録してください")
+	} else {
+		fmt.Fprintln(stderr, "- パスワードはパスワードマネージャーに登録してください。まずはパスワードだけでログインできます")
+		fmt.Fprintln(stderr, "- 二段階認証は、設定が済んでから alsace-api secrets totp で共有鍵を発行し、")
+		fmt.Fprintln(stderr, "  この Secret に ADMIN_TOTP_SECRET を追加して再起動すると有効になります")
+	}
 	fmt.Fprintln(stderr, "- この出力はファイルに残さず、kubectl create -f - に直接渡してください")
 	fmt.Fprintln(stderr, "- 既存の Secret があると create は失敗します。鍵やパスワードを誤って上書きしないためで、apply は使わないでください")
-	fmt.Fprintln(stderr, "- パスワードや TOTP を作り直すときは、Secret を削除して再実行します(全セッションも無効になります)")
+	fmt.Fprintln(stderr, "- パスワードを作り直すときは、Secret を削除して再実行します(全セッションも無効になります)")
+	return nil
+}
+
+// secretsTOTP は二段階認証を後付けするための共有鍵を 1 つ発行する。
+// 発行しただけでは何も変わらない。認証アプリに登録し、ADMIN_TOTP_SECRET を
+// 環境変数(Secret)に追加して再起動した時点で、ログインにコードも必須になる。
+func secretsTOTP(args []string, stdout, stderr io.Writer) error {
+	fs := flag.NewFlagSet("secrets totp", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	format := fs.String("format", "env", "出力形式: env | powershell | bash")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	switch *format {
+	case "env", "powershell", "bash":
+	default:
+		return errors.New("-format は env | powershell | bash のいずれかです")
+	}
+
+	totpSecret, err := auth.NewTOTPSecret()
+	if err != nil {
+		return err
+	}
+	printEnvVars(stdout, *format, [][2]string{{"ADMIN_TOTP_SECRET", totpSecret}})
+
+	fmt.Fprintln(stderr, "二段階認証(TOTP)の共有鍵を生成しました。次の情報は、この画面に 1 度しか表示されません。")
+	fmt.Fprintln(stderr)
+	printTOTPRegistration(stderr, totpSecret)
+	fmt.Fprintln(stderr)
+	fmt.Fprintln(stderr, "- まず認証アプリに登録し、コードが表示されることを確認してください")
+	fmt.Fprintln(stderr, "- 次に ADMIN_TOTP_SECRET を環境変数(K8s なら既存の Secret)に追加して再起動してください")
+	fmt.Fprintln(stderr, "  ローカルなら、既存の環境変数を保ったまま -format bash の出力を eval して API を再起動します")
+	fmt.Fprintln(stderr, "- 再起動後のログインから、パスワードに加えて認証コードも必須になります")
+	fmt.Fprintln(stderr, "- 登録前に再起動してしまうとログインできなくなるので、順序を守ってください。")
+	fmt.Fprintln(stderr, "  万一そうなったら ADMIN_TOTP_SECRET を外して再起動すれば、パスワードのみに戻ります")
 	return nil
 }
 

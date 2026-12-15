@@ -9,11 +9,14 @@ import (
 
 // AdminConfig は管理画面の設定。資格情報は K8s Secret から環境変数で渡される。
 type AdminConfig struct {
-	// Enabled は 3 つの資格情報が揃っているときだけ true。
+	// Enabled は必須の資格情報(SESSION_KEYS と ADMIN_PASSWORD_HASH)が揃っているときだけ true。
 	Enabled      bool
 	SessionKeys  string // SESSION_KEYS         id:base64(複数可)
 	PasswordHash string // ADMIN_PASSWORD_HASH  argon2id のハッシュ
-	TOTPSecret   string // ADMIN_TOTP_SECRET    base32
+	// TOTPSecret は二段階認証(認証アプリ)の共有鍵。任意。
+	// 空ならパスワードのみでログインでき、設定した時点でコードも必須になる。
+	// 初期設定で認証アプリの登録まで強いないための段階導入(ADR-0010)。
+	TOTPSecret string // ADMIN_TOTP_SECRET    base32(任意)
 
 	// CookieSecure は Cookie に Secure を付けるか。既定 true。
 	// ローカルの http で試すときだけ ADMIN_COOKIE_SECURE=false にする。
@@ -23,10 +26,14 @@ type AdminConfig struct {
 	TrustedProxyHops int // TRUSTED_PROXY_HOPS 既定 0
 }
 
+// TOTPEnabled は二段階認証が有効か(ADMIN_TOTP_SECRET が設定されているか)。
+func (c AdminConfig) TOTPEnabled() bool { return c.TOTPSecret != "" }
+
 // LoadAdminConfig は環境変数から管理画面の設定を読む。
 //
-// 資格情報が 3 つとも未設定なら管理画面は無効(Enabled=false)で、これはエラーではない。
-// 一部だけ設定されている場合は設定ミスなので、起動時にエラーにする。
+// 必須は SESSION_KEYS と ADMIN_PASSWORD_HASH の 2 つで、ADMIN_TOTP_SECRET は任意。
+// 3 つとも未設定なら管理画面は無効(Enabled=false)で、これはエラーではない。
+// 必須の一部だけ、または TOTP だけが設定されている場合は設定ミスなので、起動時にエラーにする。
 // エラーメッセージには変数名だけを出し、値は出さない。
 func LoadAdminConfig() (AdminConfig, error) {
 	cfg := AdminConfig{
@@ -55,17 +62,17 @@ func LoadAdminConfig() (AdminConfig, error) {
 	for _, c := range []struct{ name, val string }{
 		{"SESSION_KEYS", cfg.SessionKeys},
 		{"ADMIN_PASSWORD_HASH", cfg.PasswordHash},
-		{"ADMIN_TOTP_SECRET", cfg.TOTPSecret},
 	} {
 		if c.val == "" {
 			missing = append(missing, c.name)
 		}
 	}
-	switch len(missing) {
-	case 0:
+	switch {
+	case len(missing) == 0:
+		// TOTP の有無にかかわらず有効。無ければパスワードのみ。
 		cfg.Enabled = true
-	case 3:
-		// 管理画面は無効
+	case len(missing) == 2 && cfg.TOTPSecret == "":
+		// 何も設定されていない。管理画面は無効。
 	default:
 		return AdminConfig{}, fmt.Errorf("管理画面の設定が不足しています: %s", strings.Join(missing, ", "))
 	}

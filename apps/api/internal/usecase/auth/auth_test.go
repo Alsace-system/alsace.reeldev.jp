@@ -393,7 +393,45 @@ func TestNewAuthenticatorValidatesCredentials(t *testing.T) {
 	if _, err := NewAuthenticator(hash, "!!!", l); err == nil {
 		t.Error("不正な TOTP 鍵を受け付けた")
 	}
-	if _, err := NewAuthenticator(hash, secret, l); err != nil {
-		t.Errorf("正しい資格情報: %v", err)
+	if a, err := NewAuthenticator(hash, secret, l); err != nil || !a.TOTPEnabled() {
+		t.Errorf("正しい資格情報: %v totp=%v", err, a.TOTPEnabled())
+	}
+	// TOTP の鍵が空なら二段階認証なしとして作れる(初期設定用)
+	if a, err := NewAuthenticator(hash, "", l); err != nil || a.TOTPEnabled() {
+		t.Errorf("TOTP なし: %v totp=%v", err, a.TOTPEnabled())
+	}
+}
+
+// 初期設定では認証アプリなしで入れること。コードは無視され、
+// パスワードの誤りとレート制限は従来どおり効くこと。
+func TestLoginPasswordOnlyWithoutTOTP(t *testing.T) {
+	hash, err := HashPasswordWith("s3cret-pass", testParams)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, err := NewAuthenticator(hash, "", NewLoginLimiter(5, 15*time.Minute))
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Unix(1_800_000_000, 0)
+	a.now = func() time.Time { return now }
+
+	if err := a.Login("1.1.1.1", "wrong", ""); !errors.Is(err, ErrInvalidCredentials) {
+		t.Fatalf("パスワード誤り: %v", err)
+	}
+	if err := a.Login("1.1.1.1", "s3cret-pass", ""); err != nil {
+		t.Fatalf("パスワードのみでログインできるべき: %v", err)
+	}
+	// コード欄が無い画面から余分な値が来ても、判定には使わない
+	if err := a.Login("1.1.1.1", "s3cret-pass", "000000"); err != nil {
+		t.Fatalf("コードは無視されるべき: %v", err)
+	}
+
+	// レート制限は TOTP なしでも効く
+	for i := 0; i < 5; i++ {
+		_ = a.Login("9.9.9.9", "wrong", "")
+	}
+	if err := a.Login("9.9.9.9", "s3cret-pass", ""); !errors.Is(err, ErrRateLimited) {
+		t.Fatalf("want ErrRateLimited, got %v", err)
 	}
 }

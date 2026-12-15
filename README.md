@@ -1,1 +1,28 @@
 coming soon
+
+## ローカルで動作チェックする
+
+前提: Go / Node.js / pnpm が PATH にあること。
+
+```sh
+# macOS / Linux(Git Bash でも可)
+./scripts/dev.sh
+```
+
+```powershell
+# Windows PowerShell(実行ポリシーで止まる場合は
+# powershell -ExecutionPolicy Bypass -File .\scripts\dev.ps1)
+.\scripts\dev.ps1
+```
+
+API(`http://localhost:8080`)と web(`http://localhost:4321`)がまとめて起動し、
+Ctrl+C で両方止まります。初回はローカル確認用の資格情報を `.env.local`
+(gitignore 済み)に自動生成し、管理画面(`http://localhost:8080/admin/`)の
+パスワードを起動時に表示します。初期設定ではパスワードのみでログインでき、
+二段階認証は設定が済んでから後付けできます(`make secrets-totp`)。
+
+オプション: `--api-only` / `--web-only` / `--reset-secrets`
+(PowerShell は `-ApiOnly` / `-WebOnly` / `-ResetSecrets`)。
+ポート変更は `API_PORT` / `WEB_PORT`(PowerShell は `-ApiPort` / `-WebPort`)。
+
+自動テストは `make test`、ビルドは `make build`。

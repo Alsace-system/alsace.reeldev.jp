@@ -15,6 +15,7 @@ import (
 	"alsace.reeldev.jp/apps/api/internal/usecase/audit"
 	"alsace.reeldev.jp/apps/api/internal/usecase/auth"
 	"alsace.reeldev.jp/apps/api/internal/usecase/content"
+	"alsace.reeldev.jp/apps/api/internal/usecase/project"
 )
 
 // buildAdmin は管理画面を組み立てる。資格情報が未設定なら何もマウントしない(/admin は 404)。
@@ -25,7 +26,7 @@ func buildAdmin(db *sql.DB, log *slog.Logger) ([]httpadapter.Mount, error) {
 		return nil, err
 	}
 	if !cfg.Enabled {
-		log.Warn("管理画面は無効です(SESSION_KEYS / ADMIN_PASSWORD_HASH / ADMIN_TOTP_SECRET が未設定)")
+		log.Warn("管理画面は無効です(SESSION_KEYS / ADMIN_PASSWORD_HASH が未設定)")
 		return nil, nil
 	}
 
@@ -44,6 +45,7 @@ func buildAdmin(db *sql.DB, log *slog.Logger) ([]httpadapter.Mount, error) {
 		Sessions: auth.NewSessions(keys),
 		Audit:    audit.New(sqlite.NewAuditStore(db)),
 		Content:  content.New(sqlite.NewContentStore(db), content.DefaultTexts(), content.DefaultPages()),
+		Projects: project.New(sqlite.NewProjectStore(db)),
 		Render:   markdown.Render,
 		Log:      log,
 	}, admin.Config{
@@ -57,7 +59,12 @@ func buildAdmin(db *sql.DB, log *slog.Logger) ([]httpadapter.Mount, error) {
 	if !cfg.CookieSecure {
 		log.Warn("ADMIN_COOKIE_SECURE=false です。本番では true にしてください")
 	}
-	log.Info("管理画面を有効にしました", "path", "/admin/", "trusted_proxy_hops", cfg.TrustedProxyHops)
+	if !cfg.TOTPEnabled() {
+		log.Warn("二段階認証は未導入です(ADMIN_TOTP_SECRET 未設定)。パスワードのみでログインできます。" +
+			"設定が済んだら alsace-api secrets totp で共有鍵を発行し、ADMIN_TOTP_SECRET を追加して再起動してください")
+	}
+	log.Info("管理画面を有効にしました", "path", "/admin/", "trusted_proxy_hops", cfg.TrustedProxyHops,
+		"totp_enabled", cfg.TOTPEnabled())
 
 	return []httpadapter.Mount{
 		{Pattern: "/admin/", Handler: h},

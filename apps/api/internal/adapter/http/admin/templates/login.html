@@ -6,10 +6,10 @@
     <span>パスワード</span>
     <input type="password" name="password" required maxlength="256" autocomplete="current-password" autofocus>
   </label>
-  <label class="field">
+  {{if .TOTPEnabled}}<label class="field">
     <span>認証コード(6 桁)</span>
     <input type="text" name="code" required inputmode="numeric" pattern="[0-9 ]{6,7}" maxlength="7" autocomplete="one-time-code">
-  </label>
+  </label>{{end}}
   <button class="btn" type="submit">ログイン</button>
 </form>
 {{template "foot" .}}

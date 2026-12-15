@@ -18,6 +18,7 @@ import (
 	"alsace.reeldev.jp/apps/api/internal/adapter/http/admin"
 	"alsace.reeldev.jp/apps/api/internal/usecase/audit"
 	"alsace.reeldev.jp/apps/api/internal/usecase/auth"
+	"alsace.reeldev.jp/apps/api/internal/usecase/project"
 )
 
 const testPassword = "pw-correct-1234"
@@ -44,6 +45,64 @@ func (m *memAudit) Recent(_ context.Context, limit int) ([]audit.Entry, error) {
 	return out, nil
 }
 
+// memProjects は project.Store のテスト用実装。
+type memProjects struct {
+	mu    sync.Mutex
+	items map[string]project.Project
+}
+
+func newMemProjects() *memProjects { return &memProjects{items: map[string]project.Project{}} }
+
+func (m *memProjects) List(context.Context) ([]project.Project, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := make([]project.Project, 0, len(m.items))
+	for _, p := range m.items {
+		out = append(out, p)
+	}
+	return out, nil
+}
+
+func (m *memProjects) Get(_ context.Context, slug string) (project.Project, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	p, ok := m.items[slug]
+	if !ok {
+		return project.Project{}, project.ErrNotFound
+	}
+	return p, nil
+}
+
+func (m *memProjects) Create(_ context.Context, p project.Project) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if _, ok := m.items[p.Slug]; ok {
+		return project.ErrExists
+	}
+	m.items[p.Slug] = p
+	return nil
+}
+
+func (m *memProjects) Update(_ context.Context, p project.Project) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if _, ok := m.items[p.Slug]; !ok {
+		return project.ErrNotFound
+	}
+	m.items[p.Slug] = p
+	return nil
+}
+
+func (m *memProjects) Delete(_ context.Context, slug string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if _, ok := m.items[slug]; !ok {
+		return project.ErrNotFound
+	}
+	delete(m.items, slug)
+	return nil
+}
+
 func (m *memAudit) actions() []string {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -62,13 +121,22 @@ type env struct {
 
 func newEnv(t *testing.T, cfg admin.Config) *env {
 	t.Helper()
+	return newEnvWithTOTP(t, cfg, true)
+}
+
+// newEnvWithTOTP は withTOTP=false で、二段階認証をまだ導入していない初期設定を再現する。
+func newEnvWithTOTP(t *testing.T, cfg admin.Config, withTOTP bool) *env {
+	t.Helper()
 	hash, err := auth.HashPasswordWith(testPassword, auth.Params{Memory: 8, Time: 1, Threads: 1, KeyLen: 32})
 	if err != nil {
 		t.Fatal(err)
 	}
-	secret, err := auth.NewTOTPSecret()
-	if err != nil {
-		t.Fatal(err)
+	secret := ""
+	if withTOTP {
+		secret, err = auth.NewTOTPSecret()
+		if err != nil {
+			t.Fatal(err)
+		}
 	}
 	authn, err := auth.NewAuthenticator(hash, secret, auth.NewLoginLimiter(5, 15*time.Minute))
 	if err != nil {
@@ -82,6 +150,7 @@ func newEnv(t *testing.T, cfg admin.Config) *env {
 	tc, rn := testContent()
 	h, err := admin.New(admin.Deps{
 		Content:  tc,
+		Projects: project.New(newMemProjects()),
 		Render:   rn,
 		Auth:     authn,
 		Sessions: auth.NewSessions(keys),
@@ -231,7 +300,7 @@ func TestLoginFailureGivesGenericErrorAndNoCookie(t *testing.T) {
 
 	for name, form := range map[string]url.Values{
 		"パスワード誤り": {"password": {"wrong"}, "code": {e.code(t)}},
-		"コード誤り":    {"password": {testPassword}, "code": {"000000"}},
+		"コード誤り":   {"password": {testPassword}, "code": {"000000"}},
 	} {
 		rec := e.do(post("/admin/login", form, nil, nil))
 		if rec.Code != http.StatusUnauthorized {
@@ -365,6 +434,70 @@ func TestUnknownAdminPathIs404(t *testing.T) {
 	e := newEnv(t, admin.Config{})
 	if rec := e.do(get("/admin/nope", nil)); rec.Code != http.StatusNotFound {
 		t.Fatalf("status = %d", rec.Code)
+	}
+}
+
+// 初期設定(TOTP 未導入)では、コード欄を出さずパスワードのみで入れること。
+// ダッシュボードでは未導入であることと、後付けの手順が見えること。
+func TestLoginPasswordOnlyBeforeTOTPSetup(t *testing.T) {
+	e := newEnvWithTOTP(t, admin.Config{}, false)
+
+	rec := e.do(get("/admin/login", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d", rec.Code)
+	}
+	body := rec.Body.String()
+	if !strings.Contains(body, `name="password"`) {
+		t.Fatal("パスワード欄が無い")
+	}
+	if strings.Contains(body, `name="code"`) {
+		t.Fatal("TOTP 未導入なのにコード欄が出ている")
+	}
+
+	// パスワード誤りは従来どおり汎用エラー
+	rec = e.do(post("/admin/login", url.Values{"password": {"wrong"}}, nil, nil))
+	if rec.Code != http.StatusUnauthorized || sessionCookie(rec) != nil {
+		t.Fatalf("パスワード誤り: status=%d", rec.Code)
+	}
+	if strings.Contains(rec.Body.String(), `name="code"`) {
+		t.Fatal("失敗時の再表示でもコード欄は出ないべき")
+	}
+
+	// パスワードのみでログインできる
+	rec = e.do(post("/admin/login", url.Values{"password": {testPassword}}, nil, nil))
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("login status = %d", rec.Code)
+	}
+	cookie := sessionCookie(rec)
+	if cookie == nil {
+		t.Fatal("セッション Cookie が発行されていない")
+	}
+
+	rec = e.do(get("/admin/", cookie))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("dashboard status = %d", rec.Code)
+	}
+	body = rec.Body.String()
+	if !strings.Contains(body, "二段階認証は未導入") || !strings.Contains(body, "secrets totp") {
+		t.Fatal("ダッシュボードに未導入の案内が無い")
+	}
+}
+
+// TOTP 導入後はコード必須のままであること(既存環境の挙動を変えない)。
+func TestDashboardShowsTOTPEnabled(t *testing.T) {
+	e := newEnv(t, admin.Config{})
+	cookie := e.login(t)
+	rec := e.do(get("/admin/", cookie))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("dashboard status = %d", rec.Code)
+	}
+	if !strings.Contains(rec.Body.String(), "二段階認証: 有効") {
+		t.Fatal("ダッシュボードに有効表示が無い")
+	}
+	// コードなしでは入らない
+	rec = e.do(post("/admin/login", url.Values{"password": {testPassword}}, nil, nil))
+	if rec.Code != http.StatusUnauthorized || sessionCookie(rec) != nil {
+		t.Fatalf("コードなし: status=%d", rec.Code)
 	}
 }
 

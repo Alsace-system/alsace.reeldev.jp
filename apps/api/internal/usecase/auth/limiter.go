@@ -12,7 +12,8 @@ const maxTrackedKeys = 10_000
 //
 // 全体での制限はあえて持たない。持つと、攻撃者が失敗を送り続けるだけで
 // 管理者を締め出せてしまうため。分散した総当たりへの対策は Ingress 側の
-// レート制限と、パスワード + TOTP の二要素で行う。
+// レート制限と、導入後はパスワード + TOTP の二要素で行う。
+// TOTP 未導入の間はこの制限とパスワードの強さが主な防御になる(ADR-0010)。
 type LoginLimiter struct {
 	mu     sync.Mutex
 	max    int

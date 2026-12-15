@@ -1,6 +1,6 @@
 # ADR-0005: 管理画面の認証
 
-- Status: Accepted
+- Status: Accepted(ただし Decision 1 の「最初から二要素必須」は ADR-0010 で変更)
 - Date: 2026-12-03
 
 ## Context

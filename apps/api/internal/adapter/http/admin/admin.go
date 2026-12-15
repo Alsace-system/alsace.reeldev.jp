@@ -173,13 +173,16 @@ type pageData struct {
 	Nav       bool
 	CSRF      string
 	ExpiresAt string
-	Entries   []entryView
-	Texts     []textView
-	PageList  []pageItem
-	Edit      *editView
-	Projects  []projectRow
-	ProjForm  *projectForm
-	Statuses  []statusOption
+	// TOTPEnabled は二段階認証が有効か。ログイン画面のコード欄と、
+	// ダッシュボードの未導入案内の出し分けに使う。
+	TOTPEnabled bool
+	Entries     []entryView
+	Texts       []textView
+	PageList    []pageItem
+	Edit        *editView
+	Projects    []projectRow
+	ProjForm    *projectForm
+	Statuses    []statusOption
 }
 
 func (h *Handler) render(w http.ResponseWriter, r *http.Request, status int, name string, data pageData) {
@@ -206,7 +209,12 @@ func (h *Handler) loginGet(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/admin/", http.StatusSeeOther)
 		return
 	}
-	h.render(w, r, http.StatusOK, "login.html", pageData{Title: "ログイン"})
+	h.render(w, r, http.StatusOK, "login.html", h.loginData(""))
+}
+
+// loginData はログイン画面用。TOTP 未導入ならコード欄を出さない。
+func (h *Handler) loginData(errMsg string) pageData {
+	return pageData{Title: "ログイン", Error: errMsg, TOTPEnabled: h.deps.Auth.TOTPEnabled()}
 }
 
 const (
@@ -243,13 +251,13 @@ func (h *Handler) loginPost(w http.ResponseWriter, r *http.Request) {
 
 	case errors.Is(err, auth.ErrRateLimited):
 		h.record(r, "anonymous", "login.ratelimited")
-		h.render(w, r, http.StatusTooManyRequests, "login.html", pageData{Title: "ログイン", Error: msgRateLimited})
+		h.render(w, r, http.StatusTooManyRequests, "login.html", h.loginData(msgRateLimited))
 
 	default:
 		h.record(r, "anonymous", "login.failure")
 		h.deps.Log.WarnContext(r.Context(), "login failed", "ip", ip,
 			"request_id", requestid.From(r.Context()))
-		h.render(w, r, http.StatusUnauthorized, "login.html", pageData{Title: "ログイン", Error: msgLoginFailed})
+		h.render(w, r, http.StatusUnauthorized, "login.html", h.loginData(msgLoginFailed))
 	}
 }
 
@@ -293,11 +301,12 @@ func (h *Handler) dashboard(w http.ResponseWriter, r *http.Request, s auth.Sessi
 		exp = idle
 	}
 	h.render(w, r, http.StatusOK, "dashboard.html", pageData{
-		Title:     "ダッシュボード",
-		Nav:       true,
-		CSRF:      s.CSRF,
-		ExpiresAt: exp.In(jst).Format("15:04"),
-		Entries:   entries,
+		Title:       "ダッシュボード",
+		Nav:         true,
+		CSRF:        s.CSRF,
+		ExpiresAt:   exp.In(jst).Format("15:04"),
+		TOTPEnabled: h.deps.Auth.TOTPEnabled(),
+		Entries:     entries,
 	})
 }
 

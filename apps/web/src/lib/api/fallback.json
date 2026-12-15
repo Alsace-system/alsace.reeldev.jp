@@ -1,9 +1,7 @@
 {
   "texts": {
     "home.lead": "Kubernetes などのインフラ開発を行っています。",
-    "home.notes_heading": "ノート",
     "home.projects_heading": "プロジェクト",
-    "notes.lead": "開発の中で考えたことと、決めたことの記録。",
     "projects.lead": "これまでに作ったもの、いま作っているもの。"
   },
   "pages": {

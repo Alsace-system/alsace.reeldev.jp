@@ -1,6 +1,9 @@
 {{template "head" .}}
 <h1>ダッシュボード</h1>
 <p class="muted">このセッションは {{.ExpiresAt}} ごろまで有効です(操作すると無操作の期限は延びます)。</p>
+{{if .TOTPEnabled}}<p class="muted">二段階認証: 有効(パスワード + 認証コード)</p>
+{{else}}<p class="notice">二段階認証は未導入です。いまはパスワードのみでログインできます。</p>
+<p>設定が済んだら、<span class="mono">alsace-api secrets totp</span> で共有鍵を発行して認証アプリに登録し、<span class="mono">ADMIN_TOTP_SECRET</span> を環境変数(Secret)に追加して再起動してください。以降のログインで認証コードも必須になります。</p>{{end}}
 
 <h2>最近の操作</h2>
 <div class="scroll">

@@ -204,6 +204,8 @@ cmd          ──▶ すべて(組み立てのみ)
 - 保存: SQLite(PVC)。画像も同じ PVC
 - トークン(Discord など): K8s Secret で管理し、管理画面では扱わない(ADR-0004)
 - シークレット生成: `make secrets | kubectl create -f -`(初回)、トークンは `make tokens`
+- 管理画面の認証: 初期設定ではパスワードのみ。二段階認証(TOTP)は設定が済んでから
+  `make secrets-totp` で共有鍵を発行し、`ADMIN_TOTP_SECRET` を Secret に追加して後付けする(ADR-0010)
 
 | Phase | 内容 |
 |---|---|

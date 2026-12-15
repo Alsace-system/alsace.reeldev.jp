@@ -1,7 +1,8 @@
 ---
 interface Props {
   title: string;
-  href: string;
+  /** 詳細ページがあるときだけ渡す。無いプロジェクトはリンクにしない。 */
+  href?: string;
   summary: string;
   status?: string;
   stack?: string;
@@ -11,7 +12,7 @@ const { title, href, summary, status, stack } = Astro.props;
 
 <article class="pin card">
   {status && <span class="stamp">{status}</span>}
-  <h3><a href={href}>{title}</a></h3>
+  <h3>{href ? <a href={href}>{title}</a> : title}</h3>
   <p>{summary}</p>
   {stack && <p class="hand">{stack}</p>}
 </article>

@@ -1,16 +1,12 @@
 ---
-import { getCollection } from "astro:content";
 import Notebook from "../layouts/Notebook.astro";
 import ProjectCard from "../components/ProjectCard.astro";
-import { getTexts } from "../lib/api/client";
+import { getProjects, getTexts } from "../lib/api/client";
 
-// 文言は api から取得する(管理画面で編集できる)。api が使えないときは既定の文言になる。
+// 文言とプロジェクトは api から取得する(管理画面で編集できる)。
+// api が使えないときは、文言は既定値、プロジェクトは空の表示になる。
 const t = await getTexts();
-
-// 下書き(draft)は出さない。
-const projects = (await getCollection("projects", (p) => !p.data.draft)).sort(
-  (a, b) => a.data.order - b.data.order,
-);
+const projects = await getProjects();
 ---
 
 <Notebook title="表紙" current="home">
@@ -23,11 +19,11 @@ const projects = (await getCollection("projects", (p) => !p.data.draft)).sort(
       <div class="grid">
         {projects.map((p) => (
           <ProjectCard
-            title={p.data.title}
-            href={`/projects/${p.id}`}
-            summary={p.data.summary}
-            status={p.data.status}
-            stack={p.data.stack}
+            title={p.title}
+            href={p.hasDetail ? `/projects/${p.slug}` : undefined}
+            summary={p.summary}
+            status={p.status}
+            stack={p.stack}
           />
         ))}
       </div>

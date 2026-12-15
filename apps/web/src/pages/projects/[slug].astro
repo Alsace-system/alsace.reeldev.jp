@@ -1,21 +1,20 @@
 ---
-import { getCollection, render } from "astro:content";
 import Notebook from "../../layouts/Notebook.astro";
+import { getProject } from "../../lib/api/client";
 
-export const prerender = true;
-
-export async function getStaticPaths() {
-  const projects = await getCollection("projects", (p) => !p.data.draft);
-  return projects.map((entry) => ({ params: { slug: entry.id }, props: { entry } }));
+// 詳細は api から取得する(管理画面で編集できる)。本文は api が Markdown から
+// 変換した HTML(生 HTML は除去済み)。未公開・本文なしのプロジェクトには
+// 詳細ページが無いので 404 にする。
+const project = await getProject(Astro.params.slug ?? "");
+if (!project || !project.html) {
+  return Astro.rewrite("/404");
 }
-
-const { entry } = Astro.props;
-const { Content } = await render(entry);
 ---
 
-<Notebook title={entry.data.title} current="projects" description={entry.data.summary}>
-  <h1>{entry.data.title}</h1>
-  <p class="lead">{entry.data.summary}</p>
-  <div class="prose"><Content /></div>
+<Notebook title={project.title} current="projects" description={project.summary}>
+  <h1>{project.title}</h1>
+  <p class="lead">{project.summary}</p>
+  {project.stack && <p class="hand">{project.stack}</p>}
+  <div class="prose" set:html={project.html} />
   <p class="foot"><a href="/projects">プロジェクト一覧へ</a></p>
 </Notebook>

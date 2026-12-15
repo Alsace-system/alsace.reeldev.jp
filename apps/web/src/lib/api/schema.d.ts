@@ -81,6 +81,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 公開中のプロジェクトの一覧
+         * @description 表示順(小さいほど先)で返す。公開していないプロジェクトは含まれない。
+         *     一件も無いときは空の配列。
+         */
+        get: operations["getProjects"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 公開中のプロジェクトを 1 つ返す
+         * @description 詳細の本文は Markdown から変換済みの HTML(生 HTML は除去済み)。本文が無いときは空文字。
+         *     非公開のプロジェクトは、存在を知らせないため 404 を返す。
+         */
+        get: operations["getProject"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -101,6 +143,32 @@ export interface components {
              * @description 管理画面で編集されていない(既定のままの)ときは null
              */
             updatedAt: string | null;
+        };
+        ProjectSummary: {
+            slug: string;
+            title: string;
+            summary: string;
+            /** @enum {string} */
+            status: "ACTIVE" | "WIP" | "DONE" | "ARCHIVED";
+            /** @description 使用技術。無いときは空文字 */
+            stack: string;
+            /** @description 詳細ページ(本文)があるか */
+            hasDetail: boolean;
+        };
+        ProjectList: {
+            projects: components["schemas"]["ProjectSummary"][];
+        };
+        ProjectDetail: {
+            slug: string;
+            title: string;
+            summary: string;
+            /** @enum {string} */
+            status: "ACTIVE" | "WIP" | "DONE" | "ARCHIVED";
+            stack: string;
+            /** @description 詳細(Markdown から変換済みの HTML)。本文が無いときは空文字 */
+            html: string;
+            /** Format: date-time */
+            updatedAt: string;
         };
         Health: {
             /** @enum {string} */
@@ -234,6 +302,73 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Page"];
+                };
+            };
+            /** @description 変更なし(本文なし) */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["Problem"];
+            500: components["responses"]["Problem"];
+        };
+    };
+    getProjects: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 前回受け取った ETag */
+                "If-None-Match"?: components["parameters"]["IfNoneMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description プロジェクトの一覧 */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectList"];
+                };
+            };
+            /** @description 変更なし(本文なし) */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            500: components["responses"]["Problem"];
+        };
+    };
+    getProject: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 前回受け取った ETag */
+                "If-None-Match"?: components["parameters"]["IfNoneMatch"];
+            };
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description プロジェクト */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectDetail"];
                 };
             };
             /** @description 変更なし(本文なし) */

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import fallback from "./fallback.json";
-import { getPage, getTexts, resetCacheForTests } from "./client";
+import { getPage, getProject, getProjects, getTexts, resetCacheForTests } from "./client";
 
 const fetchMock = vi.fn();
 
@@ -150,5 +150,74 @@ describe("getPage", () => {
     fetchMock.mockImplementation(async () => new Response("{}", { status: 404 }));
     await getPage("../admin");
     expect(String(fetchMock.mock.calls[0][0])).toContain("/api/v1/pages/..%2Fadmin");
+  });
+});
+
+describe("getProjects", () => {
+  const item = {
+    slug: "alsace-site",
+    title: "alsace.reeldev.jp",
+    summary: "このサイト",
+    status: "ACTIVE",
+    stack: "Go + Astro",
+    hasDetail: true,
+  };
+
+  it("公開中のプロジェクトの一覧を返す", async () => {
+    fetchMock.mockImplementation(async () => json({ projects: [item] }));
+    expect(await getProjects()).toEqual([item]);
+    expect(String(fetchMock.mock.calls[0][0])).toContain("/api/v1/projects");
+  });
+
+  it("一件も無ければ空の配列", async () => {
+    fetchMock.mockImplementation(async () => json({ projects: [] }));
+    expect(await getProjects()).toEqual([]);
+  });
+
+  it("api が使えず手元にも無ければ空の配列", async () => {
+    fetchMock.mockRejectedValue(new Error("down"));
+    expect(await getProjects()).toEqual([]);
+  });
+
+  it("api が落ちても、最後に取得した一覧を出し続ける(stale 配信)", async () => {
+    fetchMock.mockImplementationOnce(async () => json({ projects: [item] }));
+    await getProjects();
+    vi.advanceTimersByTime(31_000);
+    fetchMock.mockRejectedValue(new Error("down"));
+    expect(await getProjects()).toEqual([item]);
+  });
+});
+
+describe("getProject", () => {
+  const detail = {
+    slug: "alsace-site",
+    title: "alsace.reeldev.jp",
+    summary: "このサイト",
+    status: "ACTIVE",
+    stack: "Go + Astro",
+    html: "<p>本文</p>",
+    updatedAt: "2026-12-03T10:00:00Z",
+  };
+
+  it("api のプロジェクトを返す", async () => {
+    fetchMock.mockImplementation(async () => json(detail));
+    expect(await getProject("alsace-site")).toEqual(detail);
+    expect(String(fetchMock.mock.calls[0][0])).toContain("/api/v1/projects/alsace-site");
+  });
+
+  it("api が 404 を返したら null(未公開を含む)", async () => {
+    fetchMock.mockImplementation(async () => new Response("{}", { status: 404 }));
+    expect(await getProject("draft-one")).toBeNull();
+  });
+
+  it("api が使えず手元にも無ければ null", async () => {
+    fetchMock.mockRejectedValue(new Error("down"));
+    expect(await getProject("alsace-site")).toBeNull();
+  });
+
+  it("slug は URL エンコードして送る", async () => {
+    fetchMock.mockImplementation(async () => new Response("{}", { status: 404 }));
+    await getProject("../admin");
+    expect(String(fetchMock.mock.calls[0][0])).toContain("/api/v1/projects/..%2Fadmin");
   });
 });

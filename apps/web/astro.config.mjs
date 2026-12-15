@@ -2,7 +2,7 @@ import { defineConfig } from "astro/config";
 import node from "@astrojs/node";
 
 // 公開サイトは Node で SSR する(ADR-0003)。
-// 文言と About は api から取得し、ノート・プロジェクトは Markdown からビルド時に生成する。
+// 文言・About・プロジェクトは api から取得する(管理画面で編集できる)。
 export default defineConfig({
   site: "https://alsace.reeldev.jp",
   output: "server",

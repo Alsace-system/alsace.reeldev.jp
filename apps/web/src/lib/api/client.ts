@@ -1,11 +1,12 @@
 /**
- * api(Go)から、編集できる文言とページを取得する。サーバ側(SSR)でだけ使う。
+ * api(Go)から、管理画面で編集できる文言・ページ・プロジェクトを取得する。サーバ側(SSR)でだけ使う。
  *
  * 方針:
  *  - 取得結果はメモリにキャッシュする。新鮮な間(FRESH_MS)は api を呼ばない
  *  - 古くなったら ETag で再検証する(変更なしなら 304 で本文は転送されない)
  *  - api が落ちている・遅いときは、最後に取得した内容を出し続ける(stale 配信)
- *  - 一度も取得できていないときは、fallback.json(Go の既定値から生成)を使う
+ *  - 一度も取得できていないときは、文言とページは fallback.json(Go の既定値から生成)を使う。
+ *    プロジェクトには既定値が無いので、空の一覧 / null になる(呼び出し側で空表示・404 にする)
  *  - 失敗した直後は RETRY_MS の間、api を呼び直さない(落ちている api に負荷をかけず、遅延も避ける)
  *
  * api の応答の型は、契約(api/openapi.yaml)から生成した schema.d.ts を使う。
@@ -15,6 +16,12 @@ import fallback from "./fallback.json";
 
 type SiteTexts = components["schemas"]["SiteTexts"];
 type ApiPage = components["schemas"]["Page"];
+type ProjectList = components["schemas"]["ProjectList"];
+
+/** 公開中のプロジェクトの概要。hasDetail が false のものは詳細ページが無い。 */
+export type ProjectSummary = components["schemas"]["ProjectSummary"];
+/** 公開中のプロジェクトの詳細。html は Markdown から変換済み(生 HTML は除去済み)。 */
+export type ProjectDetail = components["schemas"]["ProjectDetail"];
 
 export interface PageContent {
   title: string;
@@ -130,4 +137,27 @@ export async function getPage(slug: string): Promise<PageContent | null> {
 
   const fb = (fallback.pages as Record<string, { title: string; html: string }>)[slug];
   return fb ? { title: fb.title, html: fb.html, updatedAt: null } : null;
+}
+
+/**
+ * 公開中のプロジェクトの一覧(表示順は api が決める)。
+ * api が使えず、手元にも無いときは空の配列(呼び出し側で空表示にする)。
+ */
+export async function getProjects(): Promise<ProjectSummary[]> {
+  const out = await load("/api/v1/projects");
+  if (out.kind === "ok") {
+    const projects = (out.value as ProjectList).projects;
+    return Array.isArray(projects) ? projects : [];
+  }
+  return [];
+}
+
+/**
+ * 公開中のプロジェクトを 1 つ返す。api が「無い」(未公開を含む)と答えたときは null。
+ * api が使えず、手元にも無いときも null(呼び出し側で 404 にする)。
+ */
+export async function getProject(slug: string): Promise<ProjectDetail | null> {
+  const out = await load(`/api/v1/projects/${encodeURIComponent(slug)}`);
+  if (out.kind === "ok") return out.value as ProjectDetail;
+  return null;
 }

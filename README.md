@@ -26,3 +26,16 @@ Ctrl+C で両方止まります。初回はローカル確認用の資格情報�
 ポート変更は `API_PORT` / `WEB_PORT`(PowerShell は `-ApiPort` / `-WebPort`)。
 
 自動テストは `make test`、ビルドは `make build`。
+
+`env: 'bash\r': No such file or directory` と出る場合は、作業ツリーの
+`scripts/dev.sh` が CRLF 改行になっている(Windows 側で clone / pull した
+ときに起きる)。改行コードは `.gitattributes` で LF に固定済みなので、
+pull したうえで既存ファイルを取り直せば直る。ローカルの変更が無いことを
+`git status` で確認してから、リポジトリのルートで次を実行する。
+
+```sh
+git pull
+rm scripts/dev.sh Makefile
+git restore scripts/dev.sh Makefile
+bash ./scripts/dev.sh
+```

@@ -1,0 +1,20 @@
+# 改行コードは個人の git 設定(core.autocrlf 等)に任せず、リポジトリ側で固定する。
+# これが無いと Windows で clone / pull した作業ツリーが CRLF になり、
+# WSL で scripts/dev.sh を実行したときに shebang が `bash\r` になって起動できない。
+* text=auto eol=lf
+
+# Windows 向けスクリプトだけ CRLF でチェックアウトする(リポジトリ内は LF)。
+*.ps1 text eol=crlf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# バイナリは改行変換の対象にしない。
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.zip binary
+*.gz binary

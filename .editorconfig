@@ -1,0 +1,12 @@
+# 改行コードは .gitattributes と揃える(Windows のエディタで CRLF 保存しないため)。
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+
+# PowerShell 5.1 が日本語コメントを文字化けさせないよう BOM 付き・CRLF。
+[*.ps1]
+charset = utf-8-bom
+end_of_line = crlf

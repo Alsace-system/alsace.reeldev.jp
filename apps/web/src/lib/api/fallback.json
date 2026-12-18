@@ -1,6 +1,7 @@
 {
   "texts": {
     "home.lead": "Kubernetes などのインフラ開発を行っています。",
+    "home.news_heading": "お知らせ",
     "home.projects_heading": "プロジェクト",
     "projects.lead": "これまでに作ったもの、いま作っているもの。"
   },

@@ -13,6 +13,13 @@ const projects = await getProjects();
   <h1>Alsace-system</h1>
   <p class="lead">{t["home.lead"]}</p>
 
+  <h2>{t["home.news_heading"] ?? "お知らせ"}</h2>
+  {
+    /* お知らせの投稿機能は Phase 2c で未実装。ADR-0008 の方針どおり、
+       内容が無くても入口(見出し)を残し、空の表示にする。 */
+  }
+  <p>現在、公開しているお知らせはありません。</p>
+
   <h2>{t["home.projects_heading"]}</h2>
   {
     projects.length > 0 ? (

@@ -1,0 +1,12 @@
+---
+import Notebook from "../layouts/Notebook.astro";
+
+// お知らせの投稿機能は Phase 2c で未実装。ADR-0008 の方針どおり、
+// 内容が無くても入口(メニュー・このページ)を残し、空の表示にする。
+// 投稿機能ができたら、ここを api からの取得に切り替える。
+---
+
+<Notebook title="お知らせ" current="news" description="Alsace-system からのお知らせ">
+  <h1>お知らせ</h1>
+  <p>現在、公開しているお知らせはありません。</p>
+</Notebook>

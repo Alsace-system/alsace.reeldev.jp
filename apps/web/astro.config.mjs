@@ -7,13 +7,18 @@ export default defineConfig({
   site: "https://alsace.reeldev.jp",
   output: "server",
   adapter: node({ mode: "standalone" }),
-  trailingSlash: "never",
+  // URL の方針は末尾スラッシュ無し。ただし "never" にすると /admin/ が
+  // middleware より先に 404 になり、api 側の管理画面へ誘導できない。
+  // そのため "ignore" にして、通常ページの末尾スラッシュは
+  // src/middleware.ts がスラッシュ無しへ寄せる(見た目の方針は同じ)。
+  trailingSlash: "ignore",
   server: { port: 4321 },
   vite: {
     server: {
       // 開発時のみ。本番は Ingress が /api を Go に振り分ける。
-      // /admin はプロキシしない: trailingSlash: "never" のため、Astro の開発サーバが
-      // 末尾に / が付いた /admin/ をプロキシより先に 404 にする。開発中は http://localhost:8080/admin/ を直接開く。
+      // /admin はプロキシせず、src/middleware.ts が web 側の
+      // /admin・/admin/ を http://localhost:8080/admin/ へリダイレクトする。
+      // NavTabs の「管理画面」タブも開発時はそちらへ直接リンクする。
       proxy: {
         "/api": "http://localhost:8080",
       },

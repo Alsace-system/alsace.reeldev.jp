@@ -20,6 +20,8 @@ Ctrl+C で両方止まります。初回はローカル確認用の資格情報�
 (gitignore 済み)に自動生成し、管理画面(`http://localhost:8080/admin/`)の
 パスワードを起動時に表示します。初期設定ではパスワードのみでログインでき、
 二段階認証は設定が済んでから後付けできます(`make secrets-totp`)。
+管理画面へはメニューの「管理画面」タブのほか、web 側の
+`http://localhost:4321/admin` からも入れます(api 側へ自動で誘導されます)。
 
 オプション: `--api-only` / `--web-only` / `--reset-secrets`
 (PowerShell は `-ApiOnly` / `-WebOnly` / `-ResetSecrets`)。

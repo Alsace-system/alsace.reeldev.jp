@@ -1,8 +1,18 @@
 ---
+// 管理画面は api 側にある。本番は Ingress が同一オリジンの /admin/* を api へ
+// 振り分けるので相対パスでよいが、ローカル開発では web(4321)と api(8080)が
+// 別オリジンで、/admin/ をプロキシできない(astro.config.mjs 参照)。
+// そのため開発時だけ api のオリジンへ直接リンクする。
+const adminHref = import.meta.env.DEV
+  ? `${(process.env.API_BASE_URL ?? "http://localhost:8080").replace(/\/+$/, "")}/admin/`
+  : "/admin/";
+
 const items = [
   { key: "home", href: "/", label: "表紙" },
+  { key: "news", href: "/news", label: "お知らせ" },
   { key: "about", href: "/about", label: "About" },
   { key: "projects", href: "/projects", label: "Projects" },
+  { key: "admin", href: adminHref, label: "管理画面" },
 ];
 interface Props {
   current?: string;

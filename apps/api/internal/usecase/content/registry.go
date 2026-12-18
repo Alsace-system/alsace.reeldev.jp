@@ -10,6 +10,10 @@ func DefaultTexts() []TextDef {
 			Default: "Kubernetes などのインフラ開発を行っています。",
 		},
 		{
+			Key: "home.news_heading", Label: "表紙: 見出し(お知らせ)", MaxRunes: 40,
+			Default: "お知らせ",
+		},
+		{
 			Key: "home.projects_heading", Label: "表紙: 見出し(プロジェクト)", MaxRunes: 40,
 			Default: "プロジェクト",
 		},

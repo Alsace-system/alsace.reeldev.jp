@@ -105,7 +105,9 @@ fi
 
 export ADDR=":$API_PORT"
 export DB_PATH="${DB_PATH:-$ROOT/data/alsace.db}"
-export API_BASE_URL="http://localhost:$API_PORT"
+# localhost は ::1 に解決されて待ち受け(IPv4)と食い違う環境があるため、
+# 待ち受け・起動確認・表示URLはすべて 127.0.0.1 に統一する。
+export API_BASE_URL="http://127.0.0.1:$API_PORT"
 mkdir -p "$(dirname "$DB_PATH")"
 
 # --- 起動 -------------------------------------------------------------------
@@ -128,40 +130,47 @@ cleanup() {
 trap cleanup INT TERM EXIT
 
 wait_http() { # $1=URL $2=名前 $3=PID
-  for _ in $(seq 1 120); do
-    if curl -fsS -o /dev/null "$1" 2>/dev/null; then return 0; fi
-    kill -0 "$3" 2>/dev/null || die "$2 が起動に失敗しました。上のログを確認してください。"
+  local last_error="応答なし"
+  local deadline=$((SECONDS + 60))
+  while [ "$SECONDS" -lt "$deadline" ]; do
+    # 接続できても応答が返らない場合に curl が無限に待たないよう、
+    # 1回ごとの確認にもタイムアウトを付け、失敗理由を残す。
+    if last_error="$(curl -fsS --connect-timeout 2 --max-time 3 -o /dev/null "$1" 2>&1)"; then
+      return 0
+    fi
+    [ -n "$last_error" ] || last_error="応答なし"
+    kill -0 "$3" 2>/dev/null || die "$2 が起動に失敗しました($1: $last_error)。上のログを確認してください。"
     sleep 0.5
   done
-  die "$2 が 60 秒以内に応答しませんでした($1)。"
+  die "$2 が 60 秒以内に応答しませんでした($1: $last_error)。"
 }
 
 if [ "$START_API" = 1 ]; then
-  echo "API を起動します(http://localhost:$API_PORT)..."
+  echo "API を起動します(http://127.0.0.1:$API_PORT)..."
   (cd apps/api && exec go run ./cmd/alsace-api) &
   API_PID=$!
-  wait_http "http://localhost:$API_PORT/healthz" "API" "$API_PID"
+  wait_http "http://127.0.0.1:$API_PORT/healthz" "API" "$API_PID"
 fi
 
 if [ "$START_WEB" = 1 ]; then
-  echo "web を起動します(http://localhost:$WEB_PORT)..."
+  echo "web を起動します(http://127.0.0.1:$WEB_PORT)..."
   # shellcheck disable=SC2086
-  $PNPM --filter web exec astro dev --port "$WEB_PORT" --host localhost &
+  $PNPM --filter web exec astro dev --port "$WEB_PORT" --host 127.0.0.1 &
   WEB_PID=$!
-  wait_http "http://localhost:$WEB_PORT/" "web" "$WEB_PID"
+  wait_http "http://127.0.0.1:$WEB_PORT/" "web" "$WEB_PID"
 fi
 
 echo
 echo "起動しました。Ctrl+C で停止します。"
-[ "$START_WEB" = 1 ] && echo "  公開サイト : http://localhost:$WEB_PORT/"
+[ "$START_WEB" = 1 ] && echo "  公開サイト : http://127.0.0.1:$WEB_PORT/"
 if [ "$START_API" = 1 ]; then
-  echo "  管理画面   : http://localhost:$API_PORT/admin/"
+  echo "  管理画面   : http://127.0.0.1:$API_PORT/admin/"
   if [ -n "${ADMIN_PASSWORD:-}" ]; then
     echo "  管理者パスワード: $ADMIN_PASSWORD"
   else
     echo "  管理者パスワード: .env.local 生成時に表示されたもの(不明なら --reset-secrets で作り直し)"
   fi
-  echo "  API        : http://localhost:$API_PORT/api/v1/ (health: /healthz)"
+  echo "  API        : http://127.0.0.1:$API_PORT/api/v1/ (health: /healthz)"
 fi
 echo
 

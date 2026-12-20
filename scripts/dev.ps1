@@ -133,7 +133,9 @@ if ($StartApi) {
 
 $env:ADDR = ":$ApiPort"
 if (-not $env:DB_PATH) { $env:DB_PATH = Join-Path $Root 'data/alsace.db' }
-$env:API_BASE_URL = "http://localhost:$ApiPort"
+# localhost は ::1 に解決されて待ち受け(IPv4)と食い違う環境があるため、
+# 待ち受け・起動確認・表示URLはすべて 127.0.0.1 に統一する。
+$env:API_BASE_URL = "http://127.0.0.1:$ApiPort"
 New-Item -ItemType Directory -Force (Split-Path -Parent $env:DB_PATH) | Out-Null
 
 # --- 起動 -------------------------------------------------------------------
@@ -153,56 +155,61 @@ function Stop-DevProcesses {
 }
 
 function Wait-Http([string]$Url, [string]$Name, $Process) {
-    for ($i = 0; $i -lt 120; $i++) {
+    $lastError = '応答なし'
+    $deadline = (Get-Date).AddSeconds(60)
+    while ((Get-Date) -lt $deadline) {
         try {
+            # 1回ごとの確認にもタイムアウトを付け、失敗理由を残す。
             $res = Invoke-WebRequest -Uri $Url -UseBasicParsing -TimeoutSec 2
             if ($res.StatusCode -ge 200 -and $res.StatusCode -lt 400) { return }
+            $lastError = "HTTP $($res.StatusCode)"
         } catch {
-            # まだ起動していない。プロセスが死んでいないかだけ確認する。
+            # まだ起動していない。理由を残してプロセスが死んでいないか確認する。
+            $lastError = $_.Exception.Message
         }
         if ($Process.HasExited) {
             Stop-DevProcesses
-            Fail "$Name が起動に失敗しました。上のログを確認してください。"
+            Fail "$Name が起動に失敗しました($Url`: $lastError)。上のログを確認してください。"
         }
         Start-Sleep -Milliseconds 500
     }
     Stop-DevProcesses
-    Fail "$Name が 60 秒以内に応答しませんでした($Url)。"
+    Fail "$Name が 60 秒以内に応答しませんでした($Url`: $lastError)。"
 }
 
 try {
     if ($StartApi) {
-        Write-Host "API を起動します(http://localhost:$ApiPort)..."
+        Write-Host "API を起動します(http://127.0.0.1:$ApiPort)..."
         $api = Start-Process -FilePath $Go -ArgumentList @('run', './cmd/alsace-api') `
             -WorkingDirectory (Join-Path $Root 'apps/api') -NoNewWindow -PassThru
         $processes += $api
-        Wait-Http "http://localhost:$ApiPort/healthz" 'API' $api
+        Wait-Http "http://127.0.0.1:$ApiPort/healthz" 'API' $api
     }
 
     if ($StartWeb) {
-        Write-Host "web を起動します(http://localhost:$WebPort)..."
+        Write-Host "web を起動します(http://127.0.0.1:$WebPort)..."
         if ($Pnpm -eq 'corepack') {
-            $webArgs = @('pnpm', '--filter', 'web', 'exec', 'astro', 'dev', '--port', "$WebPort", '--host', 'localhost')
+            $webArgs = @('pnpm', '--filter', 'web', 'exec', 'astro', 'dev', '--port', "$WebPort", '--host', '127.0.0.1')
         } else {
-            $webArgs = @('--filter', 'web', 'exec', 'astro', 'dev', '--port', "$WebPort", '--host', 'localhost')
+            $webArgs = @('--filter', 'web', 'exec', 'astro', 'dev', '--port', "$WebPort", '--host', '127.0.0.1')
         }
         $web = Start-Process -FilePath $Pnpm -ArgumentList $webArgs `
             -WorkingDirectory $Root -NoNewWindow -PassThru
         $processes += $web
-        Wait-Http "http://localhost:$WebPort/" 'web' $web
+        Wait-Http "http://127.0.0.1:$WebPort/" 'web' $web
     }
 
     Write-Host ''
     Write-Host '起動しました。Ctrl+C で停止します。'
-    if ($StartWeb) { Write-Host "  公開サイト : http://localhost:$WebPort/" }
+    if ($StartWeb) { Write-Host "  公開サイト : http://127.0.0.1:$WebPort/" }
     if ($StartApi) {
-        Write-Host "  管理画面   : http://localhost:$ApiPort/admin/"
+        Write-Host "  管理画面   : http://127.0.0.1:$ApiPort/admin/"
         if ($AdminPassword) {
             Write-Host "  管理者パスワード: $AdminPassword"
         } else {
             Write-Host '  管理者パスワード: .env.local 生成時に表示されたもの(不明なら -ResetSecrets で作り直し)'
         }
-        Write-Host "  API        : http://localhost:$ApiPort/api/v1/ (health: /healthz)"
+        Write-Host "  API        : http://127.0.0.1:$ApiPort/api/v1/ (health: /healthz)"
     }
     Write-Host ''
 

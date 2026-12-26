@@ -43,22 +43,45 @@ require() {
   command -v "$1" >/dev/null 2>&1 || die "$1 が見つかりません。$2"
 }
 
+# WSL で Windows 側の node/pnpm(/mnt/c/... や *.exe)を掴むと、サーバーは
+# Windows 側の 127.0.0.1 で待ち受けるため、ブラウザ(Windows)からは開けても
+# WSL 側の curl からは接続できないことがある。原因が分かるよう先に警告する。
+warn_if_windows_binary() {
+  local path
+  path="$(command -v "$1" 2>/dev/null || true)"
+  case "$path" in
+    /mnt/[a-z]/*|*.exe)
+      echo "警告: $1 は Windows 側の実行ファイルです($path)。" >&2
+      echo "  WSL から 127.0.0.1 で接続できないことがあります。WSL 側に $1 を入れるか、Windows 側で scripts/dev.ps1 を使ってください。" >&2
+      return 0
+      ;;
+  esac
+  return 1
+}
+
 port_in_use() {
   (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null
 }
 
 # --- 前提チェック -----------------------------------------------------------
+require curl "起動確認に使うため curl をインストールしてください。"
+API_WINDOWS=0
+WEB_WINDOWS=0
 if [ "$START_API" = 1 ]; then
   require go "Go をインストールして PATH を通してください。"
+  if warn_if_windows_binary go; then API_WINDOWS=1; fi
   port_in_use "$API_PORT" && die "ポート $API_PORT は使用中です。既に API が起動していないか確認するか、API_PORT を変えてください。"
 fi
 PNPM=""
 if [ "$START_WEB" = 1 ]; then
   require node "Node.js をインストールして PATH を通してください。"
+  if warn_if_windows_binary node; then WEB_WINDOWS=1; fi
   if command -v pnpm >/dev/null 2>&1; then
     PNPM="pnpm"
+    if warn_if_windows_binary pnpm; then WEB_WINDOWS=1; fi
   elif command -v corepack >/dev/null 2>&1; then
     PNPM="corepack pnpm"
+    if warn_if_windows_binary corepack; then WEB_WINDOWS=1; fi
   else
     die "pnpm が見つかりません。corepack enable するか pnpm をインストールしてください。"
   fi
@@ -129,27 +152,50 @@ cleanup() {
 }
 trap cleanup INT TERM EXIT
 
-wait_http() { # $1=URL $2=名前 $3=PID
-  local last_error="応答なし"
-  local deadline=$((SECONDS + 60))
-  while [ "$SECONDS" -lt "$deadline" ]; do
-    # 接続できても応答が返らない場合に curl が無限に待たないよう、
-    # 1回ごとの確認にもタイムアウトを付け、失敗理由を残す。
-    if last_error="$(curl -fsS --connect-timeout 2 --max-time 3 -o /dev/null "$1" 2>&1)"; then
+probe_http() { # $1=ポート $2=パス。HTTP 応答が返れば(ステータスを問わず)成功
+  local host code
+  # 待ち受けが IPv4/IPv6 のどちらでも拾えるよう 3 通り試す。
+  # --noproxy で http_proxy 環境変数に吸われないようにする。
+  # 接続できても応答が返らない場合に curl が無限に待たないよう
+  # 1 回ごとの確認にもタイムアウトを付ける。
+  for host in 127.0.0.1 '[::1]' localhost; do
+    code="$(curl -sS --noproxy '*' --connect-timeout 2 --max-time 3 \
+      -o /dev/null -w '%{http_code}' "http://$host:$1$2" 2>/dev/null)" || code=""
+    if [ -n "$code" ] && [ "$code" != "000" ]; then
       return 0
     fi
-    [ -n "$last_error" ] || last_error="応答なし"
-    kill -0 "$3" 2>/dev/null || die "$2 が起動に失敗しました($1: $last_error)。上のログを確認してください。"
+  done
+  return 1
+}
+
+wait_http() { # $1=名前 $2=PID $3=ポート $4=パス $5=待ち秒数(既定60)
+  local timeout="${5:-60}"
+  local deadline=$((SECONDS + timeout))
+  while [ "$SECONDS" -lt "$deadline" ]; do
+    if probe_http "$3" "$4"; then
+      return 0
+    fi
+    kill -0 "$2" 2>/dev/null || die "$1 が起動に失敗しました。上のログを確認してください。"
     sleep 0.5
   done
-  die "$2 が 60 秒以内に応答しませんでした($1: $last_error)。"
+  # プロセスが生きているのに確認だけ失敗する環境がある
+  # (例: WSL で Windows 側の node を掴み、ブラウザからは開けるのに
+  # WSL 側の curl からは届かない)。動いているサーバーを巻き添えで
+  # 止めないよう、警告して継続する。
+  if kill -0 "$2" 2>/dev/null; then
+    echo "警告: $1 の起動確認(http://127.0.0.1:$3$4)が $timeout 秒以内に成功しませんでしたが、プロセスは動いています。" >&2
+    echo "  ブラウザで開ける場合はそのまま使えます(Ctrl+C で停止)。開けない場合は上のログを確認してください。" >&2
+    return 0
+  fi
+  die "$1 が起動に失敗しました。上のログを確認してください。"
 }
 
 if [ "$START_API" = 1 ]; then
   echo "API を起動します(http://127.0.0.1:$API_PORT)..."
   (cd apps/api && exec go run ./cmd/alsace-api) &
   API_PID=$!
-  wait_http "http://127.0.0.1:$API_PORT/healthz" "API" "$API_PID"
+  api_wait=60; if [ "$API_WINDOWS" = 1 ]; then api_wait=10; fi
+  wait_http "API" "$API_PID" "$API_PORT" "/healthz" "$api_wait"
 fi
 
 if [ "$START_WEB" = 1 ]; then
@@ -157,7 +203,8 @@ if [ "$START_WEB" = 1 ]; then
   # shellcheck disable=SC2086
   $PNPM --filter web exec astro dev --port "$WEB_PORT" --host 127.0.0.1 &
   WEB_PID=$!
-  wait_http "http://127.0.0.1:$WEB_PORT/" "web" "$WEB_PID"
+  web_wait=60; if [ "$WEB_WINDOWS" = 1 ]; then web_wait=10; fi
+  wait_http "web" "$WEB_PID" "$WEB_PORT" "/" "$web_wait"
 fi
 
 echo
